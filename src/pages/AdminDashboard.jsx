@@ -1,10 +1,11 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePrinters } from '../hooks/usePrinters';
 import { useAuth } from '../context/AuthContext';
 import PrinterCard from '../components/admin/PrinterCard';
 import ConfirmModal from '../components/admin/ConfirmModal';
 import PrinterFormModal from '../components/admin/PrinterFormModal';
+import PrinterQrModal from '../components/admin/PrinterQrModal';
 import SessionsHistory from '../components/admin/SessionsHistory';
 import { stopPrintSession, createPrinter, updatePrinter, deletePrinter } from '../services/printerService';
 import { PRINTER_STATUS, STOPPED_BY, normalizePrinterStatus } from '../config/status';
@@ -15,9 +16,12 @@ export default function AdminDashboard() {
   const { logout } = useAuth();
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState('printers'); // 'printers' | 'history'
+  const [activeTab, setActiveTab] = useState('printers');
   const [expandedId, setExpandedId] = useState(null);
   const [forcingId, setForcingId] = useState(null);
+
+  // Estado para el modal de visualización e impresión de QR
+  const [qrModalPrinter, setQrModalPrinter] = useState(null);
 
   const [confirmModalState, setConfirmModalState] = useState({
     isOpen: false,
@@ -229,7 +233,6 @@ export default function AdminDashboard() {
             </button>
           </div>
 
-          {/* Chips de resumen y botón de agregar (solo en la pestaña de monitoreo) */}
           {activeTab === 'printers' && (
             <div className="flex flex-wrap items-center gap-2 mt-4 pt-2">
               {summaryChips.map((chip) => (
@@ -254,7 +257,7 @@ export default function AdminDashboard() {
         </div>
       </header>
 
-      {/* Contenido condicional según la pestaña seleccionada */}
+      {/* Contenido condicional */}
       {activeTab === 'printers' ? (
         printers.length === 0 ? (
           <div className="max-w-4xl mx-auto bg-white p-6 rounded-2xl shadow-xs border border-slate-200 text-center text-sm text-slate-500">
@@ -280,6 +283,7 @@ export default function AdminDashboard() {
                   onForceStop={handleForceStopClick}
                   onEdit={handleEditClick}
                   onDelete={handleDeleteClick}
+                  onShowQr={(p) => setQrModalPrinter(p)}
                   isForcing={forcingId === pId}
                 />
               );
@@ -292,7 +296,15 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* Modales */}
+      {/* Modal de Código QR e Impresión */}
+      <PrinterQrModal
+        isOpen={Boolean(qrModalPrinter)}
+        onClose={() => setQrModalPrinter(null)}
+        printer={qrModalPrinter}
+        onPrinterUpdated={(updated) => setQrModalPrinter(updated)}
+      />
+
+      {/* Modales de confirmación y formulario */}
       <ConfirmModal
         isOpen={confirmModalState.isOpen}
         title={confirmModalState.title}
