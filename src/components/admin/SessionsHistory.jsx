@@ -71,7 +71,7 @@ export default function SessionsHistory() {
     }
 
     if (
-      normalized === SESSION_STATUS.FORCE_RELEASED ||
+      normalized === SESSION_STATUS.FORCED_RELEASE ||
       normalized === 'LIBERACION_FORZADA' ||
       normalized === 'LIBERACIÓN FORZADA'
     ) {
@@ -145,7 +145,7 @@ export default function SessionsHistory() {
           >
             <option value="ALL">Todos los estados</option>
             <option value={SESSION_STATUS.FINISHED}>Finalizados</option>
-            <option value={SESSION_STATUS.FORCE_RELEASED}>Liberación Forzada</option>
+            <option value={SESSION_STATUS.FORCED_RELEASE}>Liberación Forzada</option>
             <option value={SESSION_STATUS.IN_PROGRESS}>En Curso</option>
           </select>
         </div>

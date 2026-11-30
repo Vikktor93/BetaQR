@@ -151,7 +151,7 @@ export const stopPrintSession = async (printer, detenidoPor = STOPPED_BY.STUDENT
       const durationFormatted = formatDuration(durationSeconds);
 
       const statusEnum = detenidoPor === STOPPED_BY.ADMIN
-        ? SESSION_STATUS.FORCE_RELEASED
+        ? SESSION_STATUS.FORCED_RELEASE
         : SESSION_STATUS.FINISHED;
 
       transaction.update(doc(db, 'print_sessions', activeSessionId), {

@@ -8,7 +8,7 @@ const getStatusLabel = (status) => {
   switch (status) {
     case SESSION_STATUS.FINISHED:
       return 'Finalizado';
-    case SESSION_STATUS.FORCE_RELEASED:
+    case SESSION_STATUS.FORCED_RELEASE:
       return 'Liberación Forzada';
     case SESSION_STATUS.IN_PROGRESS:
       return 'En Curso';
