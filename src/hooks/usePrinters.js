@@ -15,7 +15,7 @@ export function usePrinters() {
         q,
         (snapshot) => {
           const printerList = snapshot.docs.map((doc) => ({
-            ...doc.data(),
+            ...doc.data({ serverTimestamps: 'estimate' }),
             id: doc.id,
             docId: doc.id,
           }));

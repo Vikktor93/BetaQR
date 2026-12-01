@@ -9,12 +9,22 @@ export function useLiveTimer(startTime) {
       return;
     }
 
+    const getStartTimeMs = (val) => {
+      if (!val) return null;
+      if (typeof val.toMillis === "function") return val.toMillis();
+      if (typeof val.toDate === "function") return val.toDate().getTime();
+      if (typeof val.seconds === "number") return val.seconds * 1000;
+      if (val instanceof Date) return val.getTime();
+      const parsed = new Date(val).getTime();
+      return isNaN(parsed) ? null : parsed;
+    };
+
     const calculateElapsed = () => {
-      const start = startTime.toDate
-        ? startTime.toDate().getTime()
-        : new Date(startTime).getTime();
+      const startMs = getStartTimeMs(startTime);
+      if (!startMs) return;
+
       const now = Date.now();
-      const diffMs = Math.max(0, now - start);
+      const diffMs = Math.max(0, now - startMs);
 
       const totalSec = Math.floor(diffMs / 1000);
       const hours = Math.floor(totalSec / 3600);

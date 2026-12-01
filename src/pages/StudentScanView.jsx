@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { CAREERS } from '../config/careers';
 import { subscribeToPrinter, startPrintSession, stopPrintSession, PRINT_ERRORS } from '../services/printerService';
 import { PRINTER_STATUS, STOPPED_BY, normalizePrinterStatus } from '../config/status';
+import { useLiveTimer } from '../hooks/useLiveTimer';
 import { 
   Printer, 
   Play, 
@@ -10,11 +11,10 @@ import {
   AlertTriangle, 
   CheckCircle, 
   Clock, 
-  XCircle,
+  XCircle, 
   Loader2 
 } from 'lucide-react';
 
-// Mensajes para el estudiante según el error al iniciar la sesión
 const START_ERROR_MESSAGES = {
   [PRINT_ERRORS.PRINTER_BUSY]: 'Otra persona acaba de iniciar una impresión en esta máquina. Espera a que se libere o usa otra impresora.',
   [PRINT_ERRORS.PRINTER_UNAVAILABLE]: 'Esta impresora fue marcada como no disponible.',
@@ -33,56 +33,28 @@ export default function StudentScanView() {
   const [studentName, setStudentName] = useState('');
   const [career, setCareer] = useState(CAREERS[0] || '');
   const [submitting, setSubmitting] = useState(false);
-  const [elapsedTime, setElapsedTime] = useState('00:00:00');
   const [startError, setStartError] = useState('');
 
-  // Suscripción en tiempo real a la impresora específica
+  // Suscripción en tiempo real a la impresora
   useEffect(() => {
     const unsubscribe = subscribeToPrinter(printerId, (data) => {
       setPrinter(data);
       setLoading(false);
 
-      // Si el Admin o el sistema finalizan la sesión, reseteamos el estado local de golpe
       if (!data?.currentSession || normalizePrinterStatus(data?.status) === PRINTER_STATUS.AVAILABLE) {
-        setElapsedTime('00:00:00');
         setStudentName('');
       }
     });
     return () => unsubscribe();
   }, [printerId]);
 
-  // Estado oficial de la impresora (convierte valores antiguos guardados en Firestore)
   const printerStatus = normalizePrinterStatus(printer?.status);
   const isUnavailable = printerStatus === PRINTER_STATUS.UNAVAILABLE;
-
-  // La impresora tiene una sesión activa
   const isPrinting = Boolean(printer?.currentSession && printerStatus === PRINTER_STATUS.BUSY);
 
-  // Cronómetro en vivo compatible con Timestamp de Firestore y Date strings
-  useEffect(() => {
-    let interval = null;
-    if (isPrinting && printer?.currentSession?.startTime) {
-      const calculateTime = () => {
-        const rawStart = printer.currentSession.startTime;
-        const start = rawStart?.toDate ? rawStart.toDate().getTime() : new Date(rawStart).getTime();
-        const now = Date.now();
-        const diff = Math.max(0, Math.floor((now - start) / 1000));
+  // Hook unificado para el cronómetro en vivo
+  const elapsedTime = useLiveTimer(isPrinting ? printer?.currentSession?.startTime : null);
 
-        const hours = String(Math.floor(diff / 3600)).padStart(2, '0');
-        const minutes = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
-        const seconds = String(diff % 60).padStart(2, '0');
-        setElapsedTime(`${hours}:${minutes}:${seconds}`);
-      };
-
-      calculateTime(); // Ejecutar inmediatamente al montar
-      interval = setInterval(calculateTime, 1000);
-    } else {
-      setElapsedTime('00:00:00');
-    }
-    return () => clearInterval(interval);
-  }, [isPrinting, printer?.currentSession?.startTime]);
-
-  // Pantalla de Carga
   if (loading) {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center bg-slate-50 p-4">
@@ -92,7 +64,6 @@ export default function StudentScanView() {
     );
   }
 
-  // Validación 1: Impresora no encontrada
   if (!printer) {
     return (
       <main className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
@@ -107,7 +78,6 @@ export default function StudentScanView() {
     );
   }
 
-  // Validación 2: Token de seguridad no coincide (RNF05)
   if (printer.securityToken && printer.securityToken !== token) {
     return (
       <main className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
@@ -122,11 +92,8 @@ export default function StudentScanView() {
     );
   }
 
-  // Manejador: Iniciar Impresión
   const handleStart = async (e) => {
     e.preventDefault();
-
-    // Quita espacios al inicio y al final, y deja un solo espacio entre palabras
     const cleanName = studentName.trim().replace(/\s+/g, ' ');
     if (!cleanName) {
       setStartError(START_ERROR_MESSAGES.EMPTY_NAME);
@@ -144,7 +111,6 @@ export default function StudentScanView() {
     }
   };
 
-  // Manejador: Detener Impresión (STOP)
   const handleStop = async () => {
     if (!confirm('¿Deseas finalizar tu tiempo de impresión y liberar la impresora?')) return;
 
@@ -162,7 +128,6 @@ export default function StudentScanView() {
 
   return (
     <main className="min-h-screen bg-slate-50 flex flex-col justify-between p-4 max-w-md mx-auto">
-      {/* Encabezado con datos del equipo */}
       <header className="text-center pt-2">
         <div className="inline-flex items-center justify-center p-3 bg-blue-50 text-blue-600 rounded-2xl mb-2 shadow-xs">
           <Printer className="w-8 h-8" />
@@ -171,7 +136,6 @@ export default function StudentScanView() {
         <p className="text-xs text-slate-500 font-medium">{printer.model}</p>
       </header>
 
-      {/* Caso 1: Impresora Disponible (Sin sesión activa) */}
       {!isPrinting && !isUnavailable && (
         <form onSubmit={handleStart} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4 my-auto">
           <div className="flex items-center gap-2 text-emerald-600 text-xs font-semibold uppercase tracking-wider">
@@ -223,7 +187,7 @@ export default function StudentScanView() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full mt-2 py-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50"
+            className="w-full mt-2 py-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50 cursor-pointer"
           >
             {submitting ? (
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -237,7 +201,6 @@ export default function StudentScanView() {
         </form>
       )}
 
-      {/* Caso 2: Impresora Ocupada (Sesión Activa) */}
       {isPrinting && (
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 text-center space-y-6 my-auto">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-50 text-amber-700 rounded-full text-xs font-semibold border border-amber-200">
@@ -251,18 +214,17 @@ export default function StudentScanView() {
             <p className="text-xs text-slate-500">{printer.currentSession?.career}</p>
           </div>
 
-          {/* Cronómetro en Vivo */}
           <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-center gap-3">
             <Clock className="w-6 h-6 text-slate-400" />
             <span className="text-3xl font-mono font-bold text-slate-800 tracking-wider">
-              {elapsedTime}
+              {elapsedTime || '00:00:00'}
             </span>
           </div>
 
           <button
             onClick={handleStop}
             disabled={submitting}
-            className="w-full py-4 bg-rose-600 hover:bg-rose-700 active:scale-[0.98] text-white font-bold rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50"
+            className="w-full py-4 bg-rose-600 hover:bg-rose-700 active:scale-[0.98] text-white font-bold rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50 cursor-pointer"
           >
             {submitting ? (
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -276,7 +238,6 @@ export default function StudentScanView() {
         </div>
       )}
 
-      {/* Caso 3: Impresora No Disponible / Mantención */}
       {isUnavailable && (
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 text-center space-y-3 my-auto">
           <XCircle className="w-12 h-12 text-slate-400 mx-auto" />
@@ -287,7 +248,6 @@ export default function StudentScanView() {
         </div>
       )}
 
-      {/* Footer */}
       <footer className="text-center py-2 text-xs text-slate-400 space-y-1">
         <p>Laboratorio de Prototipado 3D (Lab 303)</p>
         <p>Universidad de Los Lagos, Sede Chiloé</p>

@@ -31,7 +31,6 @@ const printError = (code) => {
   return error;
 };
 
-
 const getPrinterId = (printer) =>
   printer?.docId || printer?.id || (typeof printer === 'string' ? printer : null);
 
@@ -42,7 +41,9 @@ export const subscribeToPrinter = (printerId, callback) => {
     printerRef,
     (snapshot) => {
       if (snapshot.exists()) {
-        callback({ ...snapshot.data(), id: snapshot.id, docId: snapshot.id });
+        // 'estimate': mientras el servidor confirma la hora, Firestore entrega una estimada
+        // (evita que startTime llegue como null y el cronómetro se vea mal al iniciar).
+        callback({ ...snapshot.data({ serverTimestamps: 'estimate' }), id: snapshot.id, docId: snapshot.id });
       } else {
         callback(null);
       }
@@ -85,6 +86,7 @@ export const startPrintSession = async (printer, studentName, career) => {
       throw printError(PRINT_ERRORS.PRINTER_BUSY);
     }
 
+    // Hora del servidor: no depende del reloj del dispositivo del estudiante.
     transaction.set(sessionRef, {
       printerId,
       printerName: current.name || 'Impresora 3D',
@@ -92,8 +94,11 @@ export const startPrintSession = async (printer, studentName, career) => {
       career,
       startTime: serverTimestamp(),
       endTime: null,
+      durationSeconds: 0,
+      durationFormatted: '00:00:00',
       status: SESSION_STATUS.IN_PROGRESS,
       stoppedBy: null,
+      createdAt: serverTimestamp(),
     });
 
     transaction.update(printerRef, {
@@ -111,7 +116,6 @@ export const startPrintSession = async (printer, studentName, career) => {
   return sessionRef.id;
 };
 
-
 export const stopPrintSession = async (printer, detenidoPor = STOPPED_BY.STUDENT) => {
   const printerId = getPrinterId(printer);
   if (!printerId) throw printError(PRINT_ERRORS.PRINTER_NOT_FOUND);
@@ -128,17 +132,14 @@ export const stopPrintSession = async (printer, detenidoPor = STOPPED_BY.STUDENT
     const activeSessionId = printerSnap.data().currentSession?.sessionId || null;
 
     if (activeSessionId) {
-      transaction.set(
-        doc(db, 'print_sessions', activeSessionId),
-        {
-          endTime: serverTimestamp(),
-          status: detenidoPor === STOPPED_BY.ADMIN
-            ? SESSION_STATUS.FORCED_RELEASE
-            : SESSION_STATUS.FINISHED,
-          stoppedBy: detenidoPor,
-        },
-        { merge: true }
-      );
+      transaction.update(doc(db, 'print_sessions', activeSessionId), {
+        endTime: serverTimestamp(),
+        status: detenidoPor === STOPPED_BY.ADMIN
+          ? SESSION_STATUS.FORCED_RELEASE
+          : SESSION_STATUS.FINISHED,
+        stoppedBy: detenidoPor,
+        updatedAt: serverTimestamp(),
+      });
     }
 
     transaction.update(printerRef, {
@@ -154,6 +155,7 @@ export const stopPrintSession = async (printer, detenidoPor = STOPPED_BY.STUDENT
     return { durationSeconds: 0, durationFormatted: formatDuration(0) };
   }
 
+  // La duración se calcula con startTime y endTime ya confirmados por el servidor.
   const sessionRef = doc(db, 'print_sessions', sessionId);
   const sessionSnap = await getDoc(sessionRef);
   const { startTime, endTime } = sessionSnap.data() || {};
@@ -190,7 +192,6 @@ const getNextPrinterId = async () => {
   return `printer_${String(maxNumber + 1).padStart(2, '0')}`;
 };
 
-
 export const createPrinter = async ({ name, model, status = PRINTER_STATUS.AVAILABLE }) => {
   const printerId = await getNextPrinterId();
   const printerRef = doc(db, 'printers', printerId);
@@ -225,4 +226,21 @@ export const updatePrinter = async (printerId, updatedData) => {
 export const deletePrinter = async (printerId) => {
   const printerRef = doc(db, 'printers', printerId);
   await deleteDoc(printerRef);
+};
+
+export const regeneratePrinterToken = async (printerId) => {
+  try {
+    const newToken = generateSecurityToken();
+
+    const printerRef = doc(db, 'printers', printerId);
+    await updateDoc(printerRef, {
+      securityToken: newToken,
+      updatedAt: serverTimestamp(),
+    });
+
+    return newToken;
+  } catch (error) {
+    console.error('Error al regenerar token de la impresora:', error);
+    throw error;
+  }
 };
