@@ -12,14 +12,28 @@ import {
   Loader2 
 } from 'lucide-react';
 import { subscribeToSessions } from '../../services/sessionService';
+import { usePrinters } from '../../hooks/usePrinters';
 import { exportSessionsToExcel } from '../../utils/exportExcel';
 import { SESSION_STATUS, STOPPED_BY } from '../../config/status';
 
+/**
+ * Convierte el valor de un <input type="date"> ('2026-12-01') a un Date a las 00:00 hora local.
+ */
+const parseDateInput = (value) => {
+  if (!value) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
+};
+
 export default function SessionsHistory() {
+  const { printers } = usePrinters();
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [printerFilter, setPrinterFilter] = useState('ALL');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
   useEffect(() => {
     const unsubscribe = subscribeToSessions(
@@ -37,6 +51,11 @@ export default function SessionsHistory() {
   }, []);
 
   const filteredSessions = useMemo(() => {
+    const from = parseDateInput(fromDate);
+    const to = parseDateInput(toDate);
+    // "Hasta" incluye el día completo: se compara contra las 00:00 del día siguiente.
+    if (to) to.setDate(to.getDate() + 1);
+
     return sessions.filter((session) => {
       const term = searchTerm.toLowerCase();
       const matchesSearch =
@@ -50,9 +69,27 @@ export default function SessionsHistory() {
         session.status === statusFilter ||
         normalizedStatus === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      const matchesPrinter = printerFilter === 'ALL' || session.printerId === printerFilter;
+
+      const start = session.startDateObj;
+      const matchesDates =
+        (!from || (start && start >= from)) &&
+        (!to || (start && start < to));
+
+      return matchesSearch && matchesStatus && matchesPrinter && matchesDates;
     });
-  }, [sessions, searchTerm, statusFilter]);
+  }, [sessions, searchTerm, statusFilter, printerFilter, fromDate, toDate]);
+
+  const hasActiveFilters =
+    searchTerm || statusFilter !== 'ALL' || printerFilter !== 'ALL' || fromDate || toDate;
+
+  const clearFilters = () => {
+    setSearchTerm('');
+    setStatusFilter('ALL');
+    setPrinterFilter('ALL');
+    setFromDate('');
+    setToDate('');
+  };
 
   const handleExport = () => {
     exportSessionsToExcel(filteredSessions);
@@ -124,30 +161,80 @@ export default function SessionsHistory() {
       </div>
 
       {/* Barra de filtros */}
-      <div className="p-4 bg-slate-50/60 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="relative sm:col-span-2">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Buscar por estudiante, máquina o carrera..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+      <div className="p-4 bg-slate-50/60 border-b border-slate-100 space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="relative sm:col-span-2">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Buscar por estudiante, máquina o carrera..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="relative">
+            <Filter className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+            >
+              <option value="ALL">Todos los estados</option>
+              <option value={SESSION_STATUS.FINISHED}>Finalizados</option>
+              <option value={SESSION_STATUS.FORCED_RELEASE}>Liberación Forzada</option>
+              <option value={SESSION_STATUS.IN_PROGRESS}>En Curso</option>
+            </select>
+          </div>
+
+          <div className="relative">
+            <Printer className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <select
+              value={printerFilter}
+              onChange={(e) => setPrinterFilter(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+            >
+              <option value="ALL">Todas las impresoras</option>
+              {printers.map((printer) => (
+                <option key={printer.docId} value={printer.docId}>
+                  {printer.name || printer.docId}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        <div className="relative">
-          <Filter className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-          >
-            <option value="ALL">Todos los estados</option>
-            <option value={SESSION_STATUS.FINISHED}>Finalizados</option>
-            <option value={SESSION_STATUS.FORCED_RELEASE}>Liberación Forzada</option>
-            <option value={SESSION_STATUS.IN_PROGRESS}>En Curso</option>
-          </select>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-[11px] font-medium text-slate-500">
+            Desde
+            <input
+              type="date"
+              value={fromDate}
+              max={toDate || undefined}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="block mt-1 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </label>
+          <label className="text-[11px] font-medium text-slate-500">
+            Hasta
+            <input
+              type="date"
+              value={toDate}
+              min={fromDate || undefined}
+              onChange={(e) => setToDate(e.target.value)}
+              className="block mt-1 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </label>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="px-3 py-2 text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
+            >
+              Limpiar filtros
+            </button>
+          )}
         </div>
       </div>
 

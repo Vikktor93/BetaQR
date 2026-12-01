@@ -85,7 +85,7 @@ Hoja de ruta del proyecto BetaQR: qué está terminado, qué sigue y en qué ord
 - [x] Tabla de historial de sesiones (pestaña *Historial de Sesiones* en el dashboard)
 - [x] Búsqueda por estudiante, impresora o carrera, y filtro por estado
 - [x] Exportación a Excel (.xlsx) con SheetJS, respetando los filtros aplicados
-- [ ] Filtros por rango de fechas e impresora
+- [x] Filtros por rango de fechas e impresora
 - [ ] Índices compuestos en `firestore.indexes.json` para las consultas con filtros
 - [ ] Exportación a CSV
 - [ ] Cargar SheetJS solo al exportar (`import()` dinámico) para reducir el peso de la app
