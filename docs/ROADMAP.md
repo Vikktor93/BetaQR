@@ -3,23 +3,23 @@
 Hoja de ruta del proyecto BetaQR: qué está terminado, qué sigue y en qué orden. Se actualiza cada vez que se integra trabajo a `main`.
 
 > **Versión actual:** 0.2.0-Beta  
-> **Última actualización:** octubre 2026
-   
+> **Última actualización:** noviembre 2026 (integración del PR #3)
+
 **Leyenda:** ✅ Terminado · 🔄 En curso · ⬜ Pendiente
 
 ---
 
-## 📌 Resumen de Fases
+## Resumen de Fases
 
-| Fase | Objetivo | Versión | Estado |
-|---|---|---|---|
-| 0 | Base del proyecto y flujo del estudiante | 0.1.0 | ✅ |
-| 1 | Panel de administración en tiempo real | 0.2.0 | ✅ |
-| 2 | Estabilización y seguridad | 0.3.0 | 🔄 |
-| 3 | Historial, métricas y exportación (RF08) | 0.4.0 | ⬜ |
-| 4 | PWA y gestión de códigos QR | 0.5.0 | ⬜ |
-| 5 | Despliegue y piloto en el laboratorio | 0.9.0 | ⬜ |
-| 6 | Validación de requerimientos no funcionales | 1.0.0 | ⬜ |
+| Fase | Objetivo | Versión | Estado | Responsable |
+|---|---|---|---|---|
+| 0 | Base del proyecto y flujo del estudiante | 0.1.0 | ✅ | — |
+| 1 | Panel de administración en tiempo real | 0.2.0 | ✅ | — |
+| 2 | Estabilización y seguridad | 0.3.0 | 🔄 | Docente (`fase-2`) |
+| 3 | Historial, métricas y exportación (RF08) | 0.4.0 | 🔄 | Estudiante (`VicenteGarin`) |
+| 4 | PWA y gestión de códigos QR | 0.5.0 | 🔄 | Por asignar |
+| 5 | Despliegue y piloto en el laboratorio | 0.9.0 | ⬜ | Por asignar |
+| 6 | Validación de requerimientos no funcionales | 1.0.0 | ⬜ | Por asignar |
 
 ---
 
@@ -49,21 +49,27 @@ Hoja de ruta del proyecto BetaQR: qué está terminado, qué sigue y en qué ord
 **Objetivo:** dejar una base sólida antes de agregar funciones nuevas.
 
 ### Calidad de código
-- [x] Corregir los errores de ESLint (`npm run lint`): quedan 6 de 8, principalmente `setState` dentro de `useEffect`
-- [ ] Reemplazar el cronómetro duplicado de `StudentScanView` por el hook `useLiveTimer`
 - [x] Unificar los valores de `status` en `src/config/status.js`
+- [x] Reemplazar el cronómetro duplicado de `StudentScanView` por el hook `useLiveTimer`
+- [x] Guardar los archivos en UTF-8 sin BOM
+- [ ] Corregir los errores de ESLint (`npm run lint`): quedan 6, principalmente `setState` dentro de `useEffect`
+- [ ] Eliminar `EditPrinterModal.jsx`, reemplazado por `PrinterFormModal.jsx`
 - [ ] Eliminar archivos de plantilla que no se usan (`App.css`, `react.svg`, `vite.svg`, `hero.png`)
+- [ ] Revisar los avisos de `npm audit` sin usar `--force`
 
 ### Integridad de datos
 - [x] Usar `runTransaction` al iniciar una sesión, para que dos estudiantes no puedan tomar la misma impresora al mismo tiempo
 - [x] Usar `runTransaction` al detener una sesión, para que no se cierre dos veces (STOP del estudiante y liberación forzada al mismo tiempo)
-- [x] Usar la hora del servidor en ambos `startTime` (`print_sessions` y `currentSession`)
+- [x] Usar la hora del servidor en `startTime` y `endTime`, y calcular la duración con ambas
+- [x] Leer con `serverTimestamps: 'estimate'` para que el cronómetro no muestre valores vacíos mientras el servidor confirma la hora
 - [x] Validar en el formulario que el nombre no esté vacío ni tenga solo espacios
 
 ### Seguridad
-- [ ] Agregar `firestore.rules` y `firebase.json` al repositorio (propuesta en el README)
-- [ ] Restringir la lectura de `print_sessions` solo a administradores
-- [ ] Probar las reglas con el emulador de Firebase antes de publicarlas
+- [ ] Agregar `firestore.rules`, `firebase.json` y `firestore.indexes.json` al repositorio
+- [ ] Definir administradores con la colección `admins` (UID del usuario) en vez de "cualquier usuario autenticado"
+- [ ] Restringir el listado de `print_sessions` e impresoras solo a administradores
+- [ ] Probar las reglas con el emulador de Firebase (`npm run test:rules`) antes de publicarlas
+- [ ] Publicar las reglas en `betaqr-dev` (el modo de prueba de Firestore ya venció)
 
 ### Gestión de impresoras
 - [x] Crear impresoras desde el panel (completar el CRUD)
@@ -71,27 +77,32 @@ Hoja de ruta del proyecto BetaQR: qué está terminado, qué sigue y en qué ord
 
 ---
 
-## ⬜ Fase 3 - Historial, Métricas y Exportación (v0.4.0)
+## 🔄 Fase 3 - Historial, Métricas y Exportación (v0.4.0)
 
-Objetivo: cumplir RF08.
+**Objetivo:** cumplir RF08.
 
-- [ ] Hook `useSessionHistory` para consultar `print_sessions`
-- [ ] Tabla de historial de sesiones finalizadas
-- [ ] Filtros por rango de fechas, carrera e impresora
+- [x] Servicio `sessionService.js` con suscripción en tiempo real a `print_sessions`
+- [x] Tabla de historial de sesiones (pestaña *Historial de Sesiones* en el dashboard)
+- [x] Búsqueda por estudiante, impresora o carrera, y filtro por estado
+- [x] Exportación a Excel (.xlsx) con SheetJS, respetando los filtros aplicados
+- [ ] Filtros por rango de fechas e impresora
 - [ ] Índices compuestos en `firestore.indexes.json` para las consultas con filtros
-- [ ] Exportación a Excel (.xlsx) con SheetJS y a CSV
+- [ ] Exportación a CSV
+- [ ] Cargar SheetJS solo al exportar (`import()` dinámico) para reducir el peso de la app
+- [ ] Reemplazar el `alert()` de la exportación por un aviso dentro de la interfaz
 - [ ] Tarjetas de métricas: horas totales, sesiones por día y uso por carrera e impresora
 - [ ] Paginación del historial para no descargar todas las sesiones de una vez
 
 ---
 
-## ⬜ Fase 4 - PWA y Gestión de Códigos QR (v0.5.0)
+## 🔄 Fase 4 - PWA y Gestión de Códigos QR (v0.5.0)
 
+- [x] Generador de QR por impresora desde el panel (`PrinterQrModal`, con `qrcode.react`)
+- [x] Vista imprimible de los QR para pegarlos en cada máquina
+- [x] Regenerar el token de una impresora para invalidar un QR antiguo
+- [ ] Mover `securityToken` a una colección privada y validar el token del QR en las reglas (hoy cualquiera que conozca el ID de la impresora puede leerlo)
 - [ ] `manifest.json` con nombre, colores e íconos de 192 y 512 px
 - [ ] Service worker con `vite-plugin-pwa` (instalación y caché de la app)
-- [ ] Generador de QR por impresora desde el panel (URL con `printerId` y `token`)
-- [ ] Vista imprimible de los QR para pegarlos en cada máquina
-- [ ] Regenerar el token de una impresora para invalidar un QR antiguo
 
 ---
 
@@ -99,8 +110,8 @@ Objetivo: cumplir RF08.
 
 - [ ] Despliegue en Firebase Hosting con HTTPS
 - [ ] GitHub Actions: lint y build en cada Pull Request; despliegue automático al integrar en `main`
-- [ ] Separar proyectos de Firebase de desarrollo y producción
-- [ ] Pegar los QR en las impresoras reales del laboratorio
+- [ ] Separar proyectos de Firebase de desarrollo (`betaqr-dev`) y producción (`betaqr-prod`)
+- [ ] Generar los QR definitivos con el dominio de producción y pegarlos en las impresoras del laboratorio
 - [ ] Piloto de dos semanas con estudiantes reales y registro de incidencias
 - [ ] Ajustes según la retroalimentación del piloto
 
@@ -110,7 +121,7 @@ Objetivo: cumplir RF08.
 
 | Código | Validación propuesta |
 |---|---|
-| RNF01 | Carga menor a 2 s en red móvil, medida con Lighthouse. Dividir el bundle (hoy pesa ~800 kB) con `import()` dinámico |
+| RNF01 | Carga menor a 2 s en red móvil, medida con Lighthouse. Dividir el bundle (hoy pesa ~1,1 MB) con `import()` dinámico |
 | RNF02 | Cronometrar el flujo QR → inicio de impresión con varios estudiantes (meta: menos de 10 s) |
 | RNF03 | Confirmar que todo funciona con el plan gratuito de Firebase |
 | RNF04 | Probar la actualización simultánea en dos o más dispositivos |
