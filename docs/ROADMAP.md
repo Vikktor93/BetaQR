@@ -65,11 +65,11 @@ Hoja de ruta del proyecto BetaQR: qué está terminado, qué sigue y en qué ord
 - [x] Validar en el formulario que el nombre no esté vacío ni tenga solo espacios
 
 ### Seguridad
-- [ ] Agregar `firestore.rules`, `firebase.json` y `firestore.indexes.json` al repositorio
-- [ ] Definir administradores con la colección `admins` (UID del usuario) en vez de "cualquier usuario autenticado"
-- [ ] Restringir el listado de `print_sessions` e impresoras solo a administradores
-- [ ] Probar las reglas con el emulador de Firebase (`npm run test:rules`) antes de publicarlas
-- [ ] Publicar las reglas en `betaqr-dev` (el modo de prueba de Firestore ya venció)
+- [x] Agregar `firestore.rules`, `firebase.json` y `firestore.indexes.json` al repositorio
+- [x] Definir administradores con la colección `admins` (UID del usuario) en vez de "cualquier usuario autenticado"
+- [x] Restringir el listado de `print_sessions` e impresoras solo a administradores
+- [x] Probar las reglas con el emulador de Firebase (`npm run test:rules`) antes de publicarlas
+- [x] Publicar las reglas en `betaqr-dev`
 
 ### Gestión de impresoras
 - [x] Crear impresoras desde el panel (completar el CRUD)

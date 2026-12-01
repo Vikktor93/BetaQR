@@ -9,21 +9,21 @@ Plataforma web responsive *Mobile-First* y PWA para la gestión, registro de uso
 ---
 
 ## Tabla de Contenidos
-1. [Descripción General](#-descripción-general)
-2. [Estado Actual del Proyecto](#-estado-actual-del-proyecto)
-3. [Arquitectura y Stack Tecnológico](#-arquitectura-y-stack-tecnológico)
-4. [Módulos del Sistema](#-módulos-del-sistema)
-5. [Rutas de la Aplicación](#-rutas-de-la-aplicación)
-6. [Estructura del Proyecto](#-estructura-del-proyecto)
-7. [Modelo de Datos (Firebase Firestore)](#-modelo-de-datos-firebase-firestore)
-8. [Flujo de Funcionamiento y Seguridad QR](#-flujo-de-funcionamiento-y-seguridad-qr)
-9. [Instalación y Puesta en Marcha](#-instalación-y-puesta-en-marcha)
-10. [Configuración Inicial en Firebase](#-configuración-inicial-en-firebase)
-11. [Reglas de Seguridad](#-reglas-de-seguridad)
-12. [Despliegue (Deploy)](#-despliegue-deploy)
-13. [Documentación y Flujo de Trabajo con Git](#-documentación-y-flujo-de-trabajo-con-git)
-14. [Requerimientos del Sistema (Trazabilidad)](#-requerimientos-del-sistema-trazabilidad)
-15. [Créditos](#-créditos)
+1. [Descripción General](#descripción-general)
+2. [Estado Actual del Proyecto](#estado-actual-del-proyecto)
+3. [Arquitectura y Stack Tecnológico](#arquitectura-y-stack-tecnológico)
+4. [Módulos del Sistema](#módulos-del-sistema)
+5. [Rutas de la Aplicación](#rutas-de-la-aplicación)
+6. [Estructura del Proyecto](#estructura-del-proyecto)
+7. [Modelo de Datos (Firebase Firestore)](#modelo-de-datos-firebase-firestore)
+8. [Flujo de Funcionamiento y Seguridad QR](#flujo-de-funcionamiento-y-seguridad-qr)
+9. [Instalación y Puesta en Marcha](#instalación-y-puesta-en-marcha)
+10. [Configuración Inicial en Firebase](#configuración-inicial-en-firebase)
+11. [Reglas de Seguridad](#reglas-de-seguridad)
+12. [Despliegue (Deploy)](#despliegue-deploy)
+13. [Documentación y Flujo de Trabajo con Git](#documentación-y-flujo-de-trabajo-con-git)
+14. [Requerimientos del Sistema (Trazabilidad)](#requerimientos-del-sistema-trazabilidad)
+15. [Créditos](#créditos)
 
 ---
 
@@ -47,7 +47,7 @@ Paralelamente, el encargado del laboratorio cuenta con un **Dashboard en tiempo 
 | Códigos QR imprimibles y regeneración del token | ✅ Funcional |
 | Historial de sesiones con búsqueda, filtro por estado y exportación a Excel | ✅ Funcional |
 | Filtros por fecha e impresora, exportación CSV y métricas | ⏳ En curso (fase 3) |
-| Reglas de seguridad de Firestore | ⏳ En curso (fase 2) |
+| Reglas de seguridad de Firestore con pruebas automáticas | ✅ Funcional |
 | Configuración PWA (manifest, íconos, instalación) | ⏳ Pendiente (fase 4) |
 | Despliegue a Firebase Hosting | ⏳ Pendiente (fase 5) |
 
@@ -159,8 +159,14 @@ BetaQR/
 │   ├── App.css
 │   ├── index.css                    # Estilos globales y Tailwind CSS
 │   └── main.jsx                     # Punto de entrada
+├── tests/
+│   └── firestore.rules.test.js      # Pruebas de las reglas de seguridad
 ├── .env.example                     # Plantilla de variables de entorno
+├── .firebaserc                      # Proyecto de Firebase por defecto (betaqr-dev)
 ├── eslint.config.js
+├── firebase.json                    # Configuración de Firebase CLI y emulador
+├── firestore.indexes.json           # Índices compuestos de Firestore
+├── firestore.rules                  # Reglas de seguridad de Firestore
 ├── index.html
 ├── package.json
 └── vite.config.js
@@ -170,7 +176,7 @@ BetaQR/
 
 ## Modelo de Datos (Firebase Firestore)
 
-El sistema usa dos colecciones. Firestore las crea automáticamente con la primera escritura. Los valores de estado están centralizados en `src/config/status.js`: en el código se usan siempre esas constantes, nunca el texto escrito a mano.
+El sistema usa dos colecciones de datos, más la colección `admins`, que define quién puede usar el panel (ver [Reglas de Seguridad](#reglas-de-seguridad)). Firestore las crea automáticamente con la primera escritura. Los valores de estado están centralizados en `src/config/status.js`: en el código se usan siempre esas constantes, nunca el texto escrito a mano.
 
 ### Colección: `printers`
 Identificador de documento: `printer_01`, `printer_02`, etc. Se genera al crear la impresora desde el panel y coincide con el `:printerId` del QR.
@@ -302,6 +308,7 @@ La aplicación estará disponible en `http://localhost:5173`.
 | `npm run build` | Compilación para producción en `dist/` |
 | `npm run preview` | Previsualiza la compilación de producción |
 | `npm run lint` | Revisión de código con ESLint |
+| `npm run test:rules` | Pruebas de las reglas de Firestore con el emulador |
 
 ---
 
@@ -312,25 +319,49 @@ Solo es necesaria para crear un proyecto nuevo. El equipo trabaja con el proyect
 1. Crea un proyecto en [Firebase Console](https://console.firebase.google.com/) y registra una app web para obtener las credenciales del `.env`.
 2. Habilita **Cloud Firestore** en la ubicación `southamerica-east1 (São Paulo)`.
 3. En **Authentication → Método de acceso**, habilita **Correo electrónico/contraseña**.
-4. En **Authentication → Usuarios**, crea manualmente la cuenta del encargado del laboratorio (no hay pantalla de registro).
-5. Inicia la app, entra a `/admin` y crea las impresoras con **Agregar impresora**. El ID y el token se generan automáticamente.
-6. Desde el botón de QR de cada tarjeta, imprime la etiqueta y pégala en la impresora. Los QR definitivos deben generarse desde el dominio de producción, porque el enlace usa el dominio desde el que se abre el panel.
+4. En **Authentication → Usuarios**, crea manualmente la cuenta del encargado del laboratorio (no hay pantalla de registro) y regístrala como administrador (ver [Reglas de Seguridad](#reglas-de-seguridad)).
+5. Publica las reglas de seguridad.
+6. Inicia la app, entra a `/admin` y crea las impresoras con **Agregar impresora**. El ID y el token se generan automáticamente.
+7. Desde el botón de QR de cada tarjeta, imprime la etiqueta y pégala en la impresora. Los QR definitivos deben generarse desde el dominio de producción, porque el enlace usa el dominio desde el que se abre el panel.
 
 ---
 
 ## Reglas de Seguridad
 
-> ⏳ **En desarrollo (fase 2).** Las reglas aún no están en el repositorio. Mientras tanto, el proyecto `betaqr-dev` no debe usarse con datos reales de estudiantes.
-
-Lo que deben garantizar las reglas, según el [ROADMAP](docs/ROADMAP.md):
+Las reglas están en [`firestore.rules`](firestore.rules) y permiten exactamente las operaciones que hace `src/services/printerService.js`, nada más:
 
 | Quién | Puede |
 |---|---|
-| Estudiante (sin login) | Leer una impresora por su ID, ocuparla si está disponible, liberarla con STOP y guardar la duración de su sesión, siempre con la hora del servidor. |
-| Usuario autenticado que no es administrador | Lo mismo que un estudiante; no puede usar el panel. |
-| Administrador (colección `admins`) | Listar, crear, editar y eliminar impresoras; ver el historial; hacer liberaciones forzadas; regenerar tokens. |
+| Estudiante (sin login) | Leer una impresora o una sesión por su ID, ocupar una impresora disponible, liberarla con STOP y guardar la duración real de su sesión. Las horas deben ser del servidor y la duración debe coincidir con `endTime − startTime`. |
+| Usuario autenticado que no está en `admins` | Lo mismo que un estudiante; no puede usar el panel. |
+| Administrador (`admins/{uid}`) | Listar, crear, editar y eliminar impresoras; regenerar tokens; ver el historial; hacer liberaciones forzadas. |
 
-Cuando estén listas, se documentará aquí cómo probarlas con el emulador y cómo publicarlas.
+### Agregar un administrador
+
+1. En **Authentication → Usuarios**, crea el usuario (o usa uno existente) y copia su **UID**.
+2. En **Firestore**, en la colección `admins`, crea un documento cuyo **ID sea ese UID**, con un campo `email` como referencia.
+
+Los documentos de `admins` solo se pueden crear desde la consola; la aplicación no puede modificarlos.
+
+### Probar las reglas localmente
+
+Requisitos: Firebase CLI (`npm install -g firebase-tools`) y **Java 21 o superior**.
+
+```bash
+npm run test:rules
+```
+
+El comando levanta el emulador de Firestore, ejecuta las pruebas de `tests/firestore.rules.test.js` y lo apaga. No toca la base de datos real.
+
+### Publicar las reglas
+
+```bash
+firebase login
+firebase use --add            # elegir el proyecto (betaqr-dev) con el alias "default"
+firebase deploy --only firestore
+```
+
+> ⚠️ Antes de publicar, crea tu documento en `admins`. Si no, el panel dejará de mostrar las impresoras y el historial.
 
 ---
 
@@ -383,7 +414,7 @@ Resumen del flujo:
 
 ---
 
-## 👥 Créditos
+## Créditos
 
 * **Docente Responsable:** Víctor Saldivia Vera (`victor.saldivia@ulagos.cl`)
 * **Desarrollador Principal:** Víctor Saldivia Vera (`victor.saldivia@ulagos.cl`)
