@@ -154,7 +154,7 @@ BetaQR/
 │   │   ├── printerService.js        # Impresoras y sesiones: crear, iniciar, detener, editar, eliminar, tokens
 │   │   └── sessionService.js        # Consulta del historial de sesiones
 │   ├── utils/
-│   │   └── exportExcel.js           # Exportación del historial a Excel
+│   │   └── exportSessions.js        # Exportación del historial a Excel y CSV
 │   ├── App.jsx                      # Rutas y protección de /admin
 │   ├── App.css
 │   ├── index.css                    # Estilos globales y Tailwind CSS

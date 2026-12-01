@@ -87,7 +87,7 @@ Hoja de ruta del proyecto BetaQR: qué está terminado, qué sigue y en qué ord
 - [x] Exportación a Excel (.xlsx) con SheetJS, respetando los filtros aplicados
 - [x] Filtros por rango de fechas e impresora
 - [ ] Índices compuestos en `firestore.indexes.json` para las consultas con filtros
-- [ ] Exportación a CSV
+- [x] Exportación a CSV
 - [x] Cargar SheetJS solo al exportar (`import()` dinámico) para reducir el peso de la app
 - [x] Reemplazar el `alert()` de la exportación por un aviso dentro de la interfaz
 - [ ] Tarjetas de métricas: horas totales, sesiones por día y uso por carrera e impresora

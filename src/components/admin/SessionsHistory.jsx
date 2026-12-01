@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { 
-  FileSpreadsheet, 
+  FileSpreadsheet,
+  FileText,
   Search, 
   Filter, 
   Calendar, 
@@ -13,7 +14,7 @@ import {
 } from 'lucide-react';
 import { subscribeToSessions } from '../../services/sessionService';
 import { usePrinters } from '../../hooks/usePrinters';
-import { exportSessionsToExcel, EXPORT_ERRORS } from '../../utils/exportExcel';
+import { exportSessionsToExcel, exportSessionsToCsv, EXPORT_ERRORS } from '../../utils/exportSessions';
 import ConfirmModal from './ConfirmModal';
 import { SESSION_STATUS, STOPPED_BY } from '../../config/status';
 
@@ -117,7 +118,8 @@ export default function SessionsHistory() {
     }
   };
 
-  const handleExport = () => runExport(exportSessionsToExcel);
+  const handleExportExcel = () => runExport(exportSessionsToExcel);
+  const handleExportCsv = () => runExport(exportSessionsToCsv);
 
   const getStatusBadge = (status) => {
     const normalized = String(status || '').trim().toUpperCase();
@@ -174,14 +176,24 @@ export default function SessionsHistory() {
           </p>
         </div>
 
-        <button
-          onClick={handleExport}
-          disabled={loading || exporting || filteredSessions.length === 0}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-semibold text-xs rounded-xl transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed"
-        >
-          <FileSpreadsheet className="w-4 h-4" />
-          Exportar a Excel ({filteredSessions.length})
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={handleExportExcel}
+            disabled={loading || exporting || filteredSessions.length === 0}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-semibold text-xs rounded-xl transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            Exportar a Excel ({filteredSessions.length})
+          </button>
+          <button
+            onClick={handleExportCsv}
+            disabled={loading || exporting || filteredSessions.length === 0}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-50 disabled:bg-slate-100 disabled:text-slate-400 text-slate-700 border border-slate-200 font-semibold text-xs rounded-xl transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed"
+          >
+            <FileText className="w-4 h-4" />
+            Exportar a CSV
+          </button>
+        </div>
       </div>
 
       {/* Barra de filtros */}
