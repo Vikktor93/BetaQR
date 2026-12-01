@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePrinters } from '../hooks/usePrinters';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import PrinterCard from '../components/admin/PrinterCard';
 import ConfirmModal from '../components/admin/ConfirmModal';
 import PrinterFormModal from '../components/admin/PrinterFormModal';
