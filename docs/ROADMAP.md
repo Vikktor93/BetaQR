@@ -89,7 +89,7 @@ Hoja de ruta del proyecto BetaQR: qué está terminado, qué sigue y en qué ord
 - [ ] Índices compuestos en `firestore.indexes.json` para las consultas con filtros
 - [ ] Exportación a CSV
 - [ ] Cargar SheetJS solo al exportar (`import()` dinámico) para reducir el peso de la app
-- [ ] Reemplazar el `alert()` de la exportación por un aviso dentro de la interfaz
+- [x] Reemplazar el `alert()` de la exportación por un aviso dentro de la interfaz
 - [ ] Tarjetas de métricas: horas totales, sesiones por día y uso por carrera e impresora
 - [ ] Paginación del historial para no descargar todas las sesiones de una vez
 

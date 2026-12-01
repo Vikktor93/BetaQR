@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { subscribeToSessions } from '../../services/sessionService';
 import { usePrinters } from '../../hooks/usePrinters';
-import { exportSessionsToExcel } from '../../utils/exportExcel';
+import { exportSessionsToExcel, EXPORT_ERRORS } from '../../utils/exportExcel';
+import ConfirmModal from './ConfirmModal';
 import { SESSION_STATUS, STOPPED_BY } from '../../config/status';
 
 /**
@@ -34,6 +35,8 @@ export default function SessionsHistory() {
   const [printerFilter, setPrinterFilter] = useState('ALL');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [exportNotice, setExportNotice] = useState(null);
 
   useEffect(() => {
     const unsubscribe = subscribeToSessions(
@@ -91,9 +94,30 @@ export default function SessionsHistory() {
     setToDate('');
   };
 
-  const handleExport = () => {
-    exportSessionsToExcel(filteredSessions);
+  // Ejecuta una exportación y, si falla, muestra el aviso dentro de la página (en vez de alert()).
+  const runExport = async (exportFn) => {
+    setExporting(true);
+    try {
+      await exportFn(filteredSessions);
+    } catch (error) {
+      if (error.message === EXPORT_ERRORS.NO_DATA) {
+        setExportNotice({
+          title: 'Sin datos para exportar',
+          message: 'No hay sesiones que coincidan con los filtros seleccionados.',
+        });
+      } else {
+        console.error('Error al exportar el historial:', error);
+        setExportNotice({
+          title: 'No se pudo exportar',
+          message: 'Ocurrió un error al generar el archivo. Revisa tu conexión e intenta nuevamente.',
+        });
+      }
+    } finally {
+      setExporting(false);
+    }
   };
+
+  const handleExport = () => runExport(exportSessionsToExcel);
 
   const getStatusBadge = (status) => {
     const normalized = String(status || '').trim().toUpperCase();
@@ -152,7 +176,7 @@ export default function SessionsHistory() {
 
         <button
           onClick={handleExport}
-          disabled={loading || filteredSessions.length === 0}
+          disabled={loading || exporting || filteredSessions.length === 0}
           className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-semibold text-xs rounded-xl transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed"
         >
           <FileSpreadsheet className="w-4 h-4" />
@@ -310,6 +334,17 @@ export default function SessionsHistory() {
           </table>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={exportNotice !== null}
+        title={exportNotice?.title}
+        message={exportNotice?.message}
+        variant="warning"
+        confirmText="Entendido"
+        hideCancel
+        onConfirm={() => setExportNotice(null)}
+        onCancel={() => setExportNotice(null)}
+      />
     </div>
   );
 }

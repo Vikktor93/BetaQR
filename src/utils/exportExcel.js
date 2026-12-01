@@ -1,6 +1,11 @@
 import * as XLSX from 'xlsx';
 import { SESSION_STATUS, STOPPED_BY } from '../config/status';
 
+// Errores que lanzan las funciones de exportación. La pantalla decide cómo mostrarlos.
+export const EXPORT_ERRORS = Object.freeze({
+  NO_DATA: 'NO_DATA',
+});
+
 /**
  * Traduce el código de estado a un texto legible para el reporte.
  */
@@ -38,8 +43,7 @@ const getStoppedByLabel = (stoppedBy) => {
  */
 export const exportSessionsToExcel = (sessions, fileNamePrefix = 'BetaQR_Historico_Sesiones') => {
   if (!sessions || sessions.length === 0) {
-    alert('No hay datos disponibles para exportar con los filtros seleccionados.');
-    return;
+    throw new Error(EXPORT_ERRORS.NO_DATA);
   }
 
   // 1. Mapeo a columnas tabulares legibles

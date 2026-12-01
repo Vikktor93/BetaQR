@@ -1,4 +1,3 @@
-import React from 'react';
 import { AlertTriangle, Trash2 } from 'lucide-react';
 
 export default function ConfirmModal({
@@ -11,6 +10,8 @@ export default function ConfirmModal({
   onConfirm,
   onCancel,
   isLoading = false,
+  // Para usarlo como aviso: muestra solo el botón principal, sin "Cancelar".
+  hideCancel = false,
 }) {
   if (!isOpen) return null;
 
@@ -30,14 +31,16 @@ export default function ConfirmModal({
         <p className="text-xs text-slate-500 leading-relaxed mb-6">{message}</p>
 
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={isLoading}
-            className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50 cursor-pointer"
-          >
-            {cancelText}
-          </button>
+          {!hideCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={isLoading}
+              className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {cancelText}
+            </button>
+          )}
           <button
             type="button"
             onClick={onConfirm}
