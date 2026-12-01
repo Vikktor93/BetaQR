@@ -8,33 +8,30 @@ export function usePrinters() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    try {
-      const q = query(collection(db, "printers"), orderBy("name", "asc"));
-      
-      const unsubscribe = onSnapshot(
-        q,
-        (snapshot) => {
-          const printerList = snapshot.docs.map((doc) => ({
-            ...doc.data({ serverTimestamps: 'estimate' }),
-            id: doc.id,
-            docId: doc.id,
-          }));
-          setPrinters(printerList);
-          setLoading(false);
-        },
-        (err) => {
-          console.error("Error al escuchar impresoras:", err);
-          setError(err);
-          setLoading(false);
-        }
-      );
+    const q = query(collection(db, "printers"), orderBy("name", "asc"));
 
-      return () => unsubscribe();
-    } catch (err) {
-      console.error("Error en configuración de snapshot:", err);
-      setError(err);
-      setLoading(false);
-    }
+    // Los errores (por ejemplo, falta de permisos) llegan por el segundo callback de onSnapshot
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const printerList = snapshot.docs.map((doc) => ({
+          // 'estimate' evita que startTime llegue vacío mientras el servidor confirma la hora
+          ...doc.data({ serverTimestamps: 'estimate' }),
+          id: doc.id,
+          docId: doc.id,
+        }));
+        setPrinters(printerList);
+        setError(null);
+        setLoading(false);
+      },
+      (err) => {
+        console.error("Error al escuchar impresoras:", err);
+        setError(err);
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
   }, []);
 
   return { printers, loading, error };
