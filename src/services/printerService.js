@@ -131,16 +131,18 @@ export const stopPrintSession = async (printer, detenidoPor = STOPPED_BY.STUDENT
 
     const activeSessionId = printerSnap.data().currentSession?.sessionId || null;
 
-    if (activeSessionId) {
-      transaction.update(doc(db, 'print_sessions', activeSessionId), {
-        endTime: serverTimestamp(),
-        status: detenidoPor === STOPPED_BY.ADMIN
-          ? SESSION_STATUS.FORCED_RELEASE
-          : SESSION_STATUS.FINISHED,
-        stoppedBy: detenidoPor,
-        updatedAt: serverTimestamp(),
-      });
-    }
+    // Si otra persona ya cerró la sesión (STOP y liberación forzada al mismo tiempo),
+    // no hay nada que escribir. Las reglas de Firestore rechazarían esa escritura.
+    if (!activeSessionId) return null;
+
+    transaction.update(doc(db, 'print_sessions', activeSessionId), {
+      endTime: serverTimestamp(),
+      status: detenidoPor === STOPPED_BY.ADMIN
+        ? SESSION_STATUS.FORCED_RELEASE
+        : SESSION_STATUS.FINISHED,
+      stoppedBy: detenidoPor,
+      updatedAt: serverTimestamp(),
+    });
 
     transaction.update(printerRef, {
       status: PRINTER_STATUS.AVAILABLE,
