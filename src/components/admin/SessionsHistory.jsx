@@ -16,6 +16,7 @@ import { subscribeToSessions } from '../../services/sessionService';
 import { usePrinters } from '../../hooks/usePrinters';
 import { exportSessionsToExcel, exportSessionsToCsv, EXPORT_ERRORS } from '../../utils/exportSessions';
 import ConfirmModal from './ConfirmModal';
+import SessionsMetrics from './SessionsMetrics';
 import { SESSION_STATUS, STOPPED_BY } from '../../config/status';
 
 /**
@@ -54,11 +55,15 @@ export default function SessionsHistory() {
     return () => unsubscribe();
   }, []);
 
-  const filteredSessions = useMemo(() => {
-    const from = parseDateInput(fromDate);
+  const dateRange = useMemo(() => {
     const to = parseDateInput(toDate);
     // "Hasta" incluye el día completo: se compara contra las 00:00 del día siguiente.
     if (to) to.setDate(to.getDate() + 1);
+    return { from: parseDateInput(fromDate), to };
+  }, [fromDate, toDate]);
+
+  const filteredSessions = useMemo(() => {
+    const { from, to } = dateRange;
 
     return sessions.filter((session) => {
       const term = searchTerm.toLowerCase();
@@ -82,7 +87,7 @@ export default function SessionsHistory() {
 
       return matchesSearch && matchesStatus && matchesPrinter && matchesDates;
     });
-  }, [sessions, searchTerm, statusFilter, printerFilter, fromDate, toDate]);
+  }, [sessions, searchTerm, statusFilter, printerFilter, dateRange]);
 
   const hasActiveFilters =
     searchTerm || statusFilter !== 'ALL' || printerFilter !== 'ALL' || fromDate || toDate;
@@ -273,6 +278,16 @@ export default function SessionsHistory() {
           )}
         </div>
       </div>
+
+      {/* Tarjetas de métricas */}
+      {!loading && (
+        <SessionsMetrics
+          sessions={filteredSessions}
+          fromDate={dateRange.from}
+          toDate={dateRange.to}
+          showPrinterUsage={printerFilter === 'ALL'}
+        />
+      )}
 
       {/* Contenido / Tabla */}
       <div className="overflow-x-auto">
