@@ -4,7 +4,7 @@ Plataforma web responsive *Mobile-First* y PWA para la gestión, registro de uso
 
 > **Institución:** Universidad de Los Lagos - Departamento de Ciencias de la Ingeniería  
 > **Carrera:** Ingeniería Civil en Informática  
-> **Versión:** 0.2.0-Beta
+> **Versión:** 0.3.0-Beta
 
 ---
 
@@ -124,14 +124,11 @@ BetaQR/
 │   ├── GUIA-GIT.md                  # Guía de trabajo con Git
 │   └── ROADMAP.md                   # Hoja de ruta del desarrollo
 ├── public/
-│   ├── favicon.svg
-│   └── icons.svg
+│   └── favicon.svg
 ├── src/
-│   ├── assets/                      # Imágenes
 │   ├── components/
 │   │   └── admin/
 │   │       ├── ConfirmModal.jsx     # Modal genérico de confirmación
-│   │       ├── EditPrinterModal.jsx # (Sin uso, se eliminará en la fase 2)
 │   │       ├── PrinterCard.jsx      # Tarjeta de impresora con estado reactivo
 │   │       ├── PrinterFormModal.jsx # Creación y edición de impresoras
 │   │       ├── PrinterQrModal.jsx   # Código QR imprimible y regeneración del token
@@ -141,8 +138,9 @@ BetaQR/
 │   │   ├── firebase.js              # Inicialización de Firebase (Firestore y Auth)
 │   │   └── status.js                # Valores oficiales de estado (impresoras y sesiones)
 │   ├── context/
-│   │   └── AuthContext.jsx          # Contexto de autenticación del administrador
+│   │   └── AuthContext.jsx          # Proveedor de autenticación del administrador (AuthProvider)
 │   ├── hooks/
+│   │   ├── useAuth.js               # Contexto y hook de autenticación (usuario, login, logout)
 │   │   ├── useLiveTimer.js          # Cronómetro HH:MM:SS a partir de un startTime
 │   │   └── usePrinters.js           # Listener en tiempo real de la colección 'printers'
 │   ├── pages/
@@ -156,7 +154,6 @@ BetaQR/
 │   ├── utils/
 │   │   └── exportExcel.js           # Exportación del historial a Excel
 │   ├── App.jsx                      # Rutas y protección de /admin
-│   ├── App.css
 │   ├── index.css                    # Estilos globales y Tailwind CSS
 │   └── main.jsx                     # Punto de entrada
 ├── tests/
