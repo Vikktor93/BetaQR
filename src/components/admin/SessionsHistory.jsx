@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { 
   FileSpreadsheet,
   FileText,
-  Search, 
+  Search,
   Filter, 
   Calendar, 
   Clock, 
@@ -10,11 +10,17 @@ import {
   Printer, 
   CheckCircle2, 
   AlertTriangle, 
-  Loader2 
+  Loader2,
+  ChevronDown,
+  BarChart3,
 } from 'lucide-react';
-import { subscribeToSessions } from '../../services/sessionService';
-import { usePrinters } from '../../hooks/usePrinters';
+import {
+  subscribeToSessions,
+  getSessionsOnce,
+  SESSIONS_PAGE_SIZE,
+} from '../../services/sessionService';
 import { exportSessionsToExcel, exportSessionsToCsv, EXPORT_ERRORS } from '../../utils/exportSessions';
+import { usePrinters } from '../../hooks/usePrinters';
 import ConfirmModal from './ConfirmModal';
 import SessionsMetrics from './SessionsMetrics';
 import { SESSION_STATUS, STOPPED_BY } from '../../config/status';
@@ -28,83 +34,131 @@ const parseDateInput = (value) => {
   return new Date(year, month - 1, day);
 };
 
+/**
+ * Filtra por texto (estudiante, impresora o carrera). Se aplica en el navegador porque
+ * Firestore no permite buscar "contiene" dentro de un texto.
+ */
+const matchesSearch = (session, term) => {
+  if (!term) return true;
+  const text = term.toLowerCase();
+  return [session.studentName, session.printerName, session.career]
+    .some((value) => value && value.toLowerCase().includes(text));
+};
+
 export default function SessionsHistory() {
   const { printers } = usePrinters();
-  const [sessions, setSessions] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
+
+  // Filtros que se aplican en Firestore (cambian qué sesiones se descargan)
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [printerFilter, setPrinterFilter] = useState('ALL');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  // Cuántas páginas de SESSIONS_PAGE_SIZE sesiones se muestran
+  const [pageCount, setPageCount] = useState(1);
+
+  // Filtro de texto, se aplica sobre las sesiones ya descargadas
+  const [searchTerm, setSearchTerm] = useState('');
+
   const [exporting, setExporting] = useState(false);
+  const [showMetrics, setShowMetrics] = useState(false);
   const [exportNotice, setExportNotice] = useState(null);
+
+  const serverFilters = useMemo(() => {
+    const to = parseDateInput(toDate);
+    // "Hasta" incluye el día completo: se consulta hasta las 00:00 del día siguiente.
+    if (to) to.setDate(to.getDate() + 1);
+    return {
+      status: statusFilter === 'ALL' ? null : statusFilter,
+      printerId: printerFilter === 'ALL' ? null : printerFilter,
+      fromDate: parseDateInput(fromDate),
+      toDate: to,
+    };
+  }, [statusFilter, printerFilter, fromDate, toDate]);
+
+  const maxResults = pageCount * SESSIONS_PAGE_SIZE;
+  const filterKey = JSON.stringify({ statusFilter, printerFilter, fromDate, toDate });
+  const queryKey = `${filterKey}|${maxResults}`;
+
+  // Resultado de la última consulta. 'key' indica a qué filtros corresponde,
+  // así sabemos si todavía estamos esperando la respuesta de los filtros actuales.
+  const [result, setResult] = useState({
+    key: null, filterKey: null, sessions: [], hasMore: false, error: null,
+  });
 
   useEffect(() => {
     const unsubscribe = subscribeToSessions(
-      (data) => {
-        setSessions(data);
-        setLoading(false);
-      },
-      (error) => {
-        console.error('Error al cargar historial:', error);
-        setLoading(false);
-      }
+      serverFilters,
+      maxResults,
+      ({ sessions, hasMore }) =>
+        setResult({ key: queryKey, filterKey, sessions, hasMore, error: null }),
+      (error) =>
+        setResult({ key: queryKey, filterKey, sessions: [], hasMore: false, error })
     );
 
     return () => unsubscribe();
-  }, []);
+  }, [serverFilters, maxResults, queryKey, filterKey]);
 
-  const dateRange = useMemo(() => {
-    const to = parseDateInput(toDate);
-    // "Hasta" incluye el día completo: se compara contra las 00:00 del día siguiente.
-    if (to) to.setDate(to.getDate() + 1);
-    return { from: parseDateInput(fromDate), to };
-  }, [fromDate, toDate]);
+  const loading = result.key !== queryKey;
+  // "Cargar más": mismos filtros, más resultados. Se siguen mostrando las sesiones ya cargadas.
+  const loadingMore = loading && result.filterKey === filterKey;
+  const { sessions, hasMore, error: loadError } = result;
 
-  const filteredSessions = useMemo(() => {
-    const { from, to } = dateRange;
+  // Métricas: necesitan TODAS las sesiones de los filtros (no solo las páginas cargadas),
+  // así que se descargan solo cuando el usuario presiona "Ver métricas", igual que al exportar.
+  const [metricsResult, setMetricsResult] = useState({ key: null, sessions: [], error: null });
 
-    return sessions.filter((session) => {
-      const term = searchTerm.toLowerCase();
-      const matchesSearch =
-        (session.studentName && session.studentName.toLowerCase().includes(term)) ||
-        (session.printerName && session.printerName.toLowerCase().includes(term)) ||
-        (session.career && session.career.toLowerCase().includes(term));
+  useEffect(() => {
+    if (!showMetrics) return undefined;
+    let cancelled = false;
+    getSessionsOnce(serverFilters)
+      .then((all) => {
+        if (!cancelled) setMetricsResult({ key: filterKey, sessions: all, error: null });
+      })
+      .catch((error) => {
+        if (!cancelled) setMetricsResult({ key: filterKey, sessions: [], error });
+      });
+    // Si cambian los filtros antes de que llegue la respuesta, se ignora la respuesta vieja.
+    return () => {
+      cancelled = true;
+    };
+  }, [showMetrics, serverFilters, filterKey]);
 
-      const normalizedStatus = String(session.status || '').trim().toUpperCase();
-      const matchesStatus =
-        statusFilter === 'ALL' ||
-        session.status === statusFilter ||
-        normalizedStatus === statusFilter;
+  const metricsLoading = showMetrics && metricsResult.key !== filterKey;
+  const metricsSessions = useMemo(
+    () => metricsResult.sessions.filter((session) => matchesSearch(session, searchTerm)),
+    [metricsResult.sessions, searchTerm]
+  );
 
-      const matchesPrinter = printerFilter === 'ALL' || session.printerId === printerFilter;
+  const filteredSessions = useMemo(
+    () => sessions.filter((session) => matchesSearch(session, searchTerm)),
+    [sessions, searchTerm]
+  );
 
-      const start = session.startDateObj;
-      const matchesDates =
-        (!from || (start && start >= from)) &&
-        (!to || (start && start < to));
-
-      return matchesSearch && matchesStatus && matchesPrinter && matchesDates;
-    });
-  }, [sessions, searchTerm, statusFilter, printerFilter, dateRange]);
-
-  const hasActiveFilters =
-    searchTerm || statusFilter !== 'ALL' || printerFilter !== 'ALL' || fromDate || toDate;
+  // Al cambiar un filtro de Firestore se vuelve a la primera página.
+  const changeServerFilter = (setter) => (e) => {
+    setter(e.target.value);
+    setPageCount(1);
+  };
 
   const clearFilters = () => {
-    setSearchTerm('');
     setStatusFilter('ALL');
     setPrinterFilter('ALL');
     setFromDate('');
     setToDate('');
+    setSearchTerm('');
+    setPageCount(1);
   };
 
-  // Ejecuta una exportación y, si falla, muestra el aviso dentro de la página (en vez de alert()).
+  const hasActiveFilters =
+    statusFilter !== 'ALL' || printerFilter !== 'ALL' || fromDate || toDate || searchTerm;
+
+  // Exporta TODAS las sesiones que cumplen los filtros (no solo las páginas cargadas).
+  // Si falla, muestra el aviso dentro de la página (en vez de alert()).
   const runExport = async (exportFn) => {
     setExporting(true);
     try {
-      await exportFn(filteredSessions);
+      const allSessions = await getSessionsOnce(serverFilters);
+      await exportFn(allSessions.filter((session) => matchesSearch(session, searchTerm)));
     } catch (error) {
       if (error.message === EXPORT_ERRORS.NO_DATA) {
         setExportNotice({
@@ -187,8 +241,8 @@ export default function SessionsHistory() {
             disabled={loading || exporting || filteredSessions.length === 0}
             className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-semibold text-xs rounded-xl transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed"
           >
-            <FileSpreadsheet className="w-4 h-4" />
-            Exportar a Excel ({filteredSessions.length})
+            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />}
+            Exportar a Excel
           </button>
           <button
             onClick={handleExportCsv}
@@ -219,7 +273,7 @@ export default function SessionsHistory() {
             <Filter className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={changeServerFilter(setStatusFilter)}
               className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
             >
               <option value="ALL">Todos los estados</option>
@@ -233,7 +287,7 @@ export default function SessionsHistory() {
             <Printer className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <select
               value={printerFilter}
-              onChange={(e) => setPrinterFilter(e.target.value)}
+              onChange={changeServerFilter(setPrinterFilter)}
               className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
             >
               <option value="ALL">Todas las impresoras</option>
@@ -253,7 +307,7 @@ export default function SessionsHistory() {
               type="date"
               value={fromDate}
               max={toDate || undefined}
-              onChange={(e) => setFromDate(e.target.value)}
+              onChange={changeServerFilter(setFromDate)}
               className="block mt-1 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </label>
@@ -263,7 +317,7 @@ export default function SessionsHistory() {
               type="date"
               value={toDate}
               min={fromDate || undefined}
-              onChange={(e) => setToDate(e.target.value)}
+              onChange={changeServerFilter(setToDate)}
               className="block mt-1 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </label>
@@ -276,22 +330,66 @@ export default function SessionsHistory() {
               Limpiar filtros
             </button>
           )}
+          {searchTerm && hasMore && (
+            <p className="text-[11px] text-slate-400 basis-full">
+              La búsqueda por texto revisa solo las sesiones cargadas. Usa "Cargar más" para buscar en más sesiones; la exportación sí las incluye todas.
+            </p>
+          )}
         </div>
       </div>
 
-      {/* Tarjetas de métricas */}
-      {!loading && (
-        <SessionsMetrics
-          sessions={filteredSessions}
-          fromDate={dateRange.from}
-          toDate={dateRange.to}
-          showPrinterUsage={printerFilter === 'ALL'}
-        />
+      {/* Tarjetas de métricas (a pedido) */}
+      <div className="px-4 pt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setShowMetrics((value) => !value)}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
+        >
+          <BarChart3 className="w-4 h-4" />
+          {showMetrics ? 'Ocultar métricas' : 'Ver métricas'}
+        </button>
+        {!showMetrics && (
+          <span className="text-[11px] text-slate-400">
+            Descarga todas las sesiones de los filtros actuales para calcularlas.
+          </span>
+        )}
+      </div>
+      {showMetrics && (
+        metricsResult.error && !metricsLoading ? (
+          <p className="p-4 border-b border-slate-100 text-xs text-rose-600">
+            No se pudieron calcular las métricas
+            {metricsResult.error.code === 'failed-precondition'
+              ? ' (falta un índice de Firestore para estos filtros).'
+              : '.'}
+          </p>
+        ) : metricsLoading ? (
+          <div className="p-6 border-b border-slate-100 flex items-center justify-center gap-2 text-xs text-slate-500">
+            <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+            Calculando métricas...
+          </div>
+        ) : (
+          <SessionsMetrics
+            sessions={metricsSessions}
+            fromDate={serverFilters.fromDate}
+            toDate={serverFilters.toDate}
+            showPrinterUsage={printerFilter === 'ALL'}
+          />
+        )
       )}
 
       {/* Contenido / Tabla */}
       <div className="overflow-x-auto">
-        {loading ? (
+        {loadError ? (
+          <div className="p-12 text-center text-rose-600">
+            <AlertTriangle className="w-8 h-8 mx-auto mb-2" />
+            <p className="text-sm font-semibold">No se pudo cargar el historial.</p>
+            <p className="text-xs text-slate-500 mt-1">
+              {loadError.code === 'failed-precondition'
+                ? 'Falta un índice de Firestore para esta combinación de filtros. Debe agregarse en firestore.indexes.json y publicarse.'
+                : 'Revisa tu conexión o tus permisos de administrador e intenta nuevamente.'}
+            </p>
+          </div>
+        ) : loading && !loadingMore ? (
           <div className="flex flex-col items-center justify-center p-12 text-slate-500">
             <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
             <p className="text-xs">Cargando sesiones...</p>
@@ -361,6 +459,26 @@ export default function SessionsHistory() {
           </table>
         )}
       </div>
+
+      {/* Paginación: carga la siguiente página de sesiones */}
+      {!loadError && sessions.length > 0 && (
+        <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">
+            Mostrando {filteredSessions.length} sesiones{searchTerm ? ` de ${sessions.length} cargadas` : ''}
+          </p>
+          {hasMore && (
+            <button
+              type="button"
+              onClick={() => setPageCount((count) => count + 1)}
+              disabled={loadingMore}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {loadingMore ? <Loader2 className="w-4 h-4 animate-spin" /> : <ChevronDown className="w-4 h-4" />}
+              Cargar más
+            </button>
+          )}
+        </div>
+      )}
 
       <ConfirmModal
         isOpen={exportNotice !== null}
