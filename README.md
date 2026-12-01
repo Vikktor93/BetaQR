@@ -1,4 +1,4 @@
-# 🖨️ BetaQR - Sistema de Registro y Monitoreo de Impresoras 3D
+# BetaQR - Sistema de Registro y Monitoreo de Impresoras 3D
 
 Plataforma web responsive *Mobile-First* y PWA para la gestión, registro de uso mediante códigos QR y monitoreo en tiempo real del laboratorio de prototipado 3D.
 
@@ -8,7 +8,7 @@ Plataforma web responsive *Mobile-First* y PWA para la gestión, registro de uso
 
 ---
 
-## 📋 Tabla de Contenidos
+## Tabla de Contenidos
 1. [Descripción General](#-descripción-general)
 2. [Estado Actual del Proyecto](#-estado-actual-del-proyecto)
 3. [Arquitectura y Stack Tecnológico](#-arquitectura-y-stack-tecnológico)
@@ -19,92 +19,110 @@ Plataforma web responsive *Mobile-First* y PWA para la gestión, registro de uso
 8. [Flujo de Funcionamiento y Seguridad QR](#-flujo-de-funcionamiento-y-seguridad-qr)
 9. [Instalación y Puesta en Marcha](#-instalación-y-puesta-en-marcha)
 10. [Configuración Inicial en Firebase](#-configuración-inicial-en-firebase)
-11. [Reglas de Seguridad Recomendadas](#-reglas-de-seguridad-recomendadas)
+11. [Reglas de Seguridad](#-reglas-de-seguridad)
 12. [Despliegue (Deploy)](#-despliegue-deploy)
-13. [Flujo de Trabajo con Git](#-flujo-de-trabajo-con-git)
+13. [Documentación y Flujo de Trabajo con Git](#-documentación-y-flujo-de-trabajo-con-git)
 14. [Requerimientos del Sistema (Trazabilidad)](#-requerimientos-del-sistema-trazabilidad)
 15. [Créditos](#-créditos)
 
 ---
 
-## 📖 Descripción General
+## Descripción General
 
 **BetaQR** es una solución ligera diseñada para optimizar el flujo de trabajo en talleres y laboratorios universitarios de fabricación digital. Elimina las planillas manuales de papel y los inicios de sesión engorrosos, permitiendo que un estudiante inicie su sesión de impresión en menos de 10 segundos escaneando un código QR pegado físicamente en la máquina.
 
-Paralelamente, el encargado del laboratorio cuenta con un **Dashboard en tiempo real** que muestra el estado de disponibilidad de cada impresora, cronómetros de uso sincronizados y controles para editar, eliminar o liberar equipos.
+Paralelamente, el encargado del laboratorio cuenta con un **Dashboard en tiempo real** que muestra el estado de cada impresora con cronómetros de uso sincronizados, permite gestionar los equipos e imprimir sus códigos QR, y consultar y exportar el historial de sesiones.
 
 ---
 
-## 🚦 Estado Actual del Proyecto
+## Estado Actual del Proyecto
 
 | Área | Estado |
 |---|---|
 | Vista del estudiante (QR → formulario → cronómetro → STOP) | ✅ Funcional |
-| Registro de duración de cada sesión en Firestore (RF05) | ✅ Funcional |
+| Registro de duración de cada sesión con hora del servidor (RF05) | ✅ Funcional |
 | Login de administrador con Firebase Auth y ruta protegida | ✅ Funcional |
 | Dashboard en tiempo real con resumen de estados | ✅ Funcional |
-| Edición, eliminación y liberación forzada de impresoras | ✅ Funcional |
-| Alta de impresoras desde el panel | ⏳ Pendiente (se crean desde Firebase Console) |
-| Historial de sesiones, filtros y exportación a Excel/CSV | ⏳ Pendiente |
-| Configuración PWA (manifest, íconos, instalación) | ⏳ Pendiente |
-| Reglas de seguridad y despliegue a Firebase Hosting | ⏳ Pendiente |
+| Creación, edición, eliminación y liberación forzada de impresoras | ✅ Funcional |
+| Códigos QR imprimibles y regeneración del token | ✅ Funcional |
+| Historial de sesiones con búsqueda, filtro por estado y exportación a Excel | ✅ Funcional |
+| Filtros por fecha e impresora, exportación CSV y métricas | ⏳ En curso (fase 3) |
+| Reglas de seguridad de Firestore | ⏳ En curso (fase 2) |
+| Configuración PWA (manifest, íconos, instalación) | ⏳ Pendiente (fase 4) |
+| Despliegue a Firebase Hosting | ⏳ Pendiente (fase 5) |
+
+El detalle de cada fase está en el [ROADMAP](docs/ROADMAP.md).
 
 ---
 
-## ⚡ Arquitectura y Stack Tecnológico
+## Arquitectura y Stack Tecnológico
 
 El proyecto sigue una arquitectura *Serverless* reactiva, priorizando tiempos de carga inferiores a 2 segundos en redes móviles (4G/Wi-Fi universitario):
 
 * **Frontend:** [React 19](https://react.dev/) + [Vite 8](https://vitejs.dev/)
 * **Enrutamiento:** [React Router 7](https://reactrouter.com/)
 * **Estilos y UI:** [Tailwind CSS 4](https://tailwindcss.com/) (plugin `@tailwindcss/vite`) + [Lucide React](https://lucide.dev/) (iconografía)
-* **Backend as a Service (BaaS):** [Firebase Firestore](https://firebase.google.com/docs/firestore) con listeners en tiempo real (`onSnapshot`)
+* **Backend as a Service (BaaS):** [Firebase Firestore](https://firebase.google.com/docs/firestore) con listeners en tiempo real (`onSnapshot`) y transacciones (`runTransaction`)
 * **Autenticación (solo Admin):** [Firebase Authentication](https://firebase.google.com/docs/auth) con correo y contraseña
-* **Hosting & CDN (planificado):** [Firebase Hosting](https://firebase.google.com/docs/hosting) o [Vercel](https://vercel.com/), con HTTPS obligatorio para cámara y PWA
-* **Exportación de reportes (planificado):** [SheetJS (xlsx)](https://docs.sheetjs.com/), ya incluido como dependencia
+* **Códigos QR:** [qrcode.react](https://github.com/zpao/qrcode.react)
+* **Exportación de reportes:** [SheetJS (xlsx)](https://docs.sheetjs.com/)
+* **Hosting & CDN (planificado):** [Firebase Hosting](https://firebase.google.com/docs/hosting), con HTTPS obligatorio para cámara y PWA
 
 ---
 
-## 📱 Módulos del Sistema
+## Módulos del Sistema
 
 ### 1. Módulo Estudiante (Mobile-First)
 * **Acceso por QR:** cada impresora tiene su propia URL (`/impresora/:printerId?token=...`).
 * **Validación de token:** si la impresora tiene `securityToken` y el token de la URL no coincide, se muestra "Acceso no autorizado".
-* **Formulario simple:** nombre y apellido, más la carrera desde un desplegable precargado (`src/config/careers.js`).
-* **Inicio de sesión de impresión:** crea el registro en `print_sessions` con `startTime` del servidor y marca la impresora como `Ocupado`.
-* **Sesión activa:** cronómetro en vivo `HH:MM:SS` y botón **STOP**.
-* **Finalización:** calcula y guarda la duración (`durationSeconds`, `durationFormatted`) y libera la impresora.
+* **Formulario simple:** nombre y apellido, más la carrera desde un desplegable precargado (`src/config/careers.js`). El nombre no puede estar vacío y se guarda sin espacios sobrantes.
+* **Inicio de sesión de impresión:** en una sola transacción crea el registro en `print_sessions` y marca la impresora como `Ocupado`, ambos con la hora del servidor. Si otra persona la tomó un instante antes, el estudiante ve un aviso.
+* **Sesión activa:** cronómetro en vivo `HH:MM:SS` (hook `useLiveTimer`) y botón **STOP**.
+* **Finalización:** libera la impresora y guarda la duración (`durationSeconds`, `durationFormatted`) calculada con la hora de inicio y término del servidor.
 * **Impresora no disponible:** si el encargado la marca como `No disponible`, el estudiante no puede iniciar sesión.
 
-### 2. Módulo Administrador (Dashboard en Tiempo Real)
+### 2. Módulo Administrador
+El dashboard tiene dos pestañas.
+
+**Monitoreo en Vivo**
 * **Login protegido:** `/admin` redirige a `/login` si no hay usuario autenticado; incluye cierre de sesión.
 * **Resumen de estados:** contadores de impresoras disponibles, en uso y no disponibles.
 * **Tarjetas de impresora** con estado en tiempo real:
   * 🟢 **Disponible:** lista para un nuevo escaneo.
   * 🟠 **En uso:** muestra estudiante, carrera, hora de inicio y cronómetro en vivo.
   * 🔴 **No disponible:** fuera de servicio o en mantención.
+* **Agregar impresora:** el ID (`printer_01`, `printer_02`, ...) y el token de seguridad se generan automáticamente.
 * **Editar impresora:** nombre, modelo y estado operativo manual.
+* **Código QR:** muestra el QR de la impresora, permite copiar el enlace, imprimir la etiqueta y regenerar el token (invalida los QR impresos anteriormente).
 * **Eliminar impresora:** con modal de confirmación.
 * **Liberación forzada (Kill-Switch):** cierra la sesión activa con estado `LIBERACION_FORZADA` cuando el estudiante olvidó presionar STOP.
 
+**Historial de Sesiones**
+* Tabla en tiempo real de todas las sesiones, de la más reciente a la más antigua.
+* Búsqueda por estudiante, impresora o carrera, y filtro por estado.
+* Exportación a Excel (.xlsx) de las sesiones filtradas.
+
 ---
 
-## 🧭 Rutas de la Aplicación
+## Rutas de la Aplicación
 
 | Ruta | Vista | Acceso |
 |---|---|---|
 | `/` | Redirige a `/admin` | — |
 | `/impresora/:printerId` | Vista del estudiante (`StudentScanView`) | Pública, vía QR |
 | `/login` | Login del administrador (`AdminLogin`) | Pública |
-| `/admin` | Dashboard (`AdminDashboard`) | Requiere autenticación |
+| `/admin` | Dashboard (`AdminDashboard`): monitoreo e historial | Requiere autenticación |
 | `*` | Página 404 (`NotFound`) | Pública |
 
 ---
 
-## 📂 Estructura del Proyecto
+## Estructura del Proyecto
 
 ```text
 BetaQR/
+├── docs/
+│   ├── GUIA-GIT.md                  # Guía de trabajo con Git
+│   └── ROADMAP.md                   # Hoja de ruta del desarrollo
 ├── public/
 │   ├── favicon.svg
 │   └── icons.svg
@@ -113,24 +131,30 @@ BetaQR/
 │   ├── components/
 │   │   └── admin/
 │   │       ├── ConfirmModal.jsx     # Modal genérico de confirmación
-│   │       ├── EditPrinterModal.jsx # Edición de nombre, modelo y estado
-│   │       └── PrinterCard.jsx      # Tarjeta de impresora con estado reactivo
-│   │       ├── PrinterFormModal.jsx # Creación y edición de impresoras + enlace del QR
+│   │       ├── EditPrinterModal.jsx # (Sin uso, se eliminará en la fase 2)
+│   │       ├── PrinterCard.jsx      # Tarjeta de impresora con estado reactivo
+│   │       ├── PrinterFormModal.jsx # Creación y edición de impresoras
+│   │       ├── PrinterQrModal.jsx   # Código QR imprimible y regeneración del token
+│   │       └── SessionsHistory.jsx  # Historial de sesiones con filtros y exportación
 │   ├── config/
 │   │   ├── careers.js               # Listado oficial de carreras
-│   │   └── firebase.js              # Inicialización de Firebase (Firestore y Auth)
+│   │   ├── firebase.js              # Inicialización de Firebase (Firestore y Auth)
+│   │   └── status.js                # Valores oficiales de estado (impresoras y sesiones)
 │   ├── context/
 │   │   └── AuthContext.jsx          # Contexto de autenticación del administrador
 │   ├── hooks/
 │   │   ├── useLiveTimer.js          # Cronómetro HH:MM:SS a partir de un startTime
 │   │   └── usePrinters.js           # Listener en tiempo real de la colección 'printers'
 │   ├── pages/
-│   │   ├── AdminDashboard.jsx       # Panel del encargado del laboratorio
+│   │   ├── AdminDashboard.jsx       # Panel del encargado (monitoreo e historial)
 │   │   ├── AdminLogin.jsx           # Inicio de sesión administrativo
 │   │   ├── NotFound.jsx             # Rutas inexistentes
 │   │   └── StudentScanView.jsx      # Vista del estudiante (móvil)
 │   ├── services/
-│   │   └── printerService.js        # Operaciones Firestore: iniciar, detener, editar, eliminar
+│   │   ├── printerService.js        # Impresoras y sesiones: crear, iniciar, detener, editar, eliminar, tokens
+│   │   └── sessionService.js        # Consulta del historial de sesiones
+│   ├── utils/
+│   │   └── exportExcel.js           # Exportación del historial a Excel
 │   ├── App.jsx                      # Rutas y protección de /admin
 │   ├── App.css
 │   ├── index.css                    # Estilos globales y Tailwind CSS
@@ -144,34 +168,35 @@ BetaQR/
 
 ---
 
-## 🗄️ Modelo de Datos (Firebase Firestore)
+## Modelo de Datos (Firebase Firestore)
 
-El sistema usa solo dos colecciones. Firestore las crea automáticamente con la primera escritura.
+El sistema usa dos colecciones. Firestore las crea automáticamente con la primera escritura. Los valores de estado están centralizados en `src/config/status.js`: en el código se usan siempre esas constantes, nunca el texto escrito a mano.
 
 ### Colección: `printers`
-Identificador de documento sugerido: `printer_01`, `printer_02`, etc. Debe coincidir con el `:printerId` del QR.
+Identificador de documento: `printer_01`, `printer_02`, etc. Se genera al crear la impresora desde el panel y coincide con el `:printerId` del QR.
 
 ```json
 {
   "name": "Bambu Lab A1 Mini #01",
   "model": "Bambu Lab A1 Mini",
   "status": "Disponible",
-  "securityToken": "a8f9e2b1c4",
+  "securityToken": "a8f9e2b1c4d3e5f6",
   "currentSession": {
     "sessionId": "<id del documento en print_sessions>",
     "studentName": "Juan Pérez",
     "career": "Ingeniería Civil en Informática",
-    "startTime": "<Firestore Timestamp>"
+    "startTime": "<Timestamp del servidor>"
   },
-  "updatedAt": "<Firestore Timestamp>"
+  "createdAt": "<Timestamp del servidor>",
+  "updatedAt": "<Timestamp del servidor>"
 }
 ```
 
 | Campo | Notas |
 |---|---|
 | `name` | **Obligatorio.** El dashboard ordena por este campo y Firestore omite los documentos que no lo tienen. |
-| `status` | `"Disponible"` · `"Ocupado"` · `"No disponible"` |
-| `securityToken` | Opcional. Si existe, la URL del QR debe incluir `?token=` con el mismo valor. |
+| `status` | `"Disponible"` · `"Ocupado"` · `"No disponible"` (constantes `PRINTER_STATUS`) |
+| `securityToken` | 16 caracteres generados automáticamente. La URL del QR debe incluir `?token=` con el mismo valor. |
 | `currentSession` | Solo existe mientras hay una impresión en curso. |
 
 ### Colección: `print_sessions` (historial)
@@ -183,29 +208,32 @@ Identificador de documento: autogenerado por Firestore.
   "printerName": "Bambu Lab A1 Mini #01",
   "studentName": "Juan Pérez",
   "career": "Ingeniería Civil en Informática",
-  "startTime": "<Firestore Timestamp>",
-  "endTime": "<Firestore Timestamp>",
+  "startTime": "<Timestamp del servidor>",
+  "endTime": "<Timestamp del servidor>",
   "durationSeconds": 6330,
   "durationFormatted": "01:45:30",
   "status": "FINALIZADO",
-  "stoppedBy": "ESTUDIANTE"
+  "stoppedBy": "ESTUDIANTE",
+  "createdAt": "<Timestamp del servidor>",
+  "updatedAt": "<Timestamp del servidor>"
 }
 ```
 
 | Campo | Valores |
 |---|---|
-| `status` | `"EN_CURSO"` · `"FINALIZADO"` · `"LIBERACION_FORZADA"` |
-| `stoppedBy` | `null` mientras está en curso · `"ESTUDIANTE"` · `"ADMINISTRADOR"` |
+| `status` | `"EN_CURSO"` · `"FINALIZADO"` · `"LIBERACION_FORZADA"` (constantes `SESSION_STATUS`) |
+| `stoppedBy` | `null` mientras está en curso · `"ESTUDIANTE"` · `"ADMINISTRADOR"` (constantes `STOPPED_BY`) |
+| `durationSeconds` / `durationFormatted` | `0` / `"00:00:00"` mientras está en curso; se calculan al cerrar la sesión con `startTime` y `endTime` del servidor. |
 
 ---
 
-## 🔐 Flujo de Funcionamiento y Seguridad QR
+## Flujo de Funcionamiento y Seguridad QR
 
 ```
  [ Código QR en Impresora ]
             │
             ▼ (Escaneo con la cámara del móvil)
- [ URL: /impresora/printer_01?token=a8f9e2b1c4 ]
+ [ URL: /impresora/printer_01?token=a8f9e2b1c4d3e5f6 ]
             │
             ├─► ¿La impresora existe?            No ──► [ Error: impresora no encontrada ]
             ├─► ¿El token coincide?              No ──► [ Acceso no autorizado ]
@@ -213,28 +241,30 @@ Identificador de documento: autogenerado por Firestore.
             ▼
  [ Formulario: Nombre + Carrera ]
             │
-            ▼ (Clic "Iniciar Impresión")
+            ▼ (Clic "Iniciar Impresión" → transacción)
+   ├── ¿Sigue disponible?  No ──► [ Aviso: otra persona la acaba de tomar ]
    ├── Crea documento en 'print_sessions' (status: EN_CURSO)
    └── Actualiza 'printers/printer_01' (status: Ocupado, currentSession: {...})
             │
             ▼
  [ Sesión activa: Cronómetro + Botón STOP ]
             │
-            ▼ (STOP del estudiante o liberación forzada del admin)
-   ├── Calcula la duración (durationSeconds / durationFormatted)
-   ├── Actualiza 'print_sessions' (FINALIZADO o LIBERACION_FORZADA)
-   └── Libera 'printers/printer_01' (status: Disponible, sin currentSession)
+            ▼ (STOP del estudiante o liberación forzada del admin → transacción)
+   ├── Actualiza 'print_sessions' (endTime, FINALIZADO o LIBERACION_FORZADA)
+   ├── Libera 'printers/printer_01' (status: Disponible, sin currentSession)
+   └── Calcula y guarda la duración (durationSeconds / durationFormatted)
 ```
 
-> ⚠️ La validación del token ocurre en el cliente. Para que sea una protección real, debe complementarse con reglas de seguridad en Firestore.
+> ⚠️ La validación del token ocurre en el cliente, y cualquiera que conozca el ID de una impresora puede leer su `securityToken`. Sirve para evitar usos casuales a distancia, pero no es una protección fuerte. Ver la fase 4 del [ROADMAP](docs/ROADMAP.md).
 
 ---
 
-## 🚀 Instalación y Puesta en Marcha
+## Instalación y Puesta en Marcha
 
 ### Prerrequisitos
 * Node.js **20.19 o superior** (requerido por Vite 8)
 * Cuenta en Google Firebase (plan Spark gratuito)
+* Recomendado: guardar el proyecto **fuera de OneDrive, Dropbox o Google Drive**, porque bloquean archivos de Git al sincronizar (ver la [Guía Git](docs/GUIA-GIT.md))
 
 ### 1. Clonar el repositorio
 ```bash
@@ -248,7 +278,7 @@ npm install
 ```
 
 ### 3. Configurar variables de entorno
-Crea un archivo `.env` en la raíz tomando como base `.env.example`:
+Crea un archivo `.env` en la raíz tomando como base `.env.example`. Los valores del proyecto de desarrollo compartido (`betaqr-dev`) se entregan por un canal privado, nunca por el repositorio.
 
 ```env
 VITE_FIREBASE_API_KEY="tu_api_key"
@@ -275,50 +305,38 @@ La aplicación estará disponible en `http://localhost:5173`.
 
 ---
 
-## 🔧 Configuración Inicial en Firebase
+## Configuración Inicial en Firebase
+
+Solo es necesaria para crear un proyecto nuevo. El equipo trabaja con el proyecto compartido `betaqr-dev`.
 
 1. Crea un proyecto en [Firebase Console](https://console.firebase.google.com/) y registra una app web para obtener las credenciales del `.env`.
-2. Habilita **Cloud Firestore**.
+2. Habilita **Cloud Firestore** en la ubicación `southamerica-east1 (São Paulo)`.
 3. En **Authentication → Método de acceso**, habilita **Correo electrónico/contraseña**.
 4. En **Authentication → Usuarios**, crea manualmente la cuenta del encargado del laboratorio (no hay pantalla de registro).
-5. En Firestore, crea la colección `printers` con un documento por impresora (por ejemplo `printer_01`) que tenga al menos `name`, `model` y `status: "Disponible"`. Si quieres proteger el QR, agrega `securityToken`.
-6. Genera el QR de cada impresora con la URL `https://<tu-dominio>/impresora/printer_01?token=<securityToken>`.
+5. Inicia la app, entra a `/admin` y crea las impresoras con **Agregar impresora**. El ID y el token se generan automáticamente.
+6. Desde el botón de QR de cada tarjeta, imprime la etiqueta y pégala en la impresora. Los QR definitivos deben generarse desde el dominio de producción, porque el enlace usa el dominio desde el que se abre el panel.
 
 ---
 
-## 🛡️ Reglas de Seguridad Recomendadas
+## Reglas de Seguridad
 
-Propuesta para `firestore.rules` (aún no incluida en el repositorio). El estudiante no inicia sesión, por lo que solo puede tocar los campos de estado; el administrador autenticado tiene control total.
+> ⏳ **En desarrollo (fase 2).** Las reglas aún no están en el repositorio. Mientras tanto, el proyecto `betaqr-dev` no debe usarse con datos reales de estudiantes.
 
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
+Lo que deben garantizar las reglas, según el [ROADMAP](docs/ROADMAP.md):
 
-    match /printers/{printerId} {
-      allow read: if true;
-      allow create, delete: if request.auth != null;
-      allow update: if request.auth != null
-        || request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'currentSession', 'updatedAt']);
-    }
+| Quién | Puede |
+|---|---|
+| Estudiante (sin login) | Leer una impresora por su ID, ocuparla si está disponible, liberarla con STOP y guardar la duración de su sesión, siempre con la hora del servidor. |
+| Usuario autenticado que no es administrador | Lo mismo que un estudiante; no puede usar el panel. |
+| Administrador (colección `admins`) | Listar, crear, editar y eliminar impresoras; ver el historial; hacer liberaciones forzadas; regenerar tokens. |
 
-    match /print_sessions/{sessionId} {
-      allow read: if request.auth != null;
-      allow create: if request.resource.data.studentName is string
-                    && request.resource.data.career is string;
-      allow update: if true;
-      allow delete: if request.auth != null;
-    }
-  }
-}
-```
+Cuando estén listas, se documentará aquí cómo probarlas con el emulador y cómo publicarlas.
 
 ---
 
-## 🚢 Despliegue (Deploy)
+## Despliegue (Deploy)
 
-### Firebase Hosting (planificado)
+### Firebase Hosting (planificado, fase 5)
 ```bash
 npm install -g firebase-tools
 firebase login
@@ -329,16 +347,21 @@ firebase deploy
 
 ---
 
-## 🌿 Flujo de Trabajo con Git
+## Documentación y Flujo de Trabajo con Git
 
-* `main`: rama estable, siempre debe compilar.
-* Cada colaborador trabaja en su propia rama (por ejemplo `VicenteGarin`).
-* Los cambios se integran a `main` mediante Pull Request o merge, probando cada commit antes de subirlo.
-* Se recomienda que todos usen la misma versión de Node y npm para evitar cambios innecesarios en `package-lock.json`.
+* [**ROADMAP**](docs/ROADMAP.md): fases del proyecto, tareas terminadas y pendientes.
+* [**Guía de Trabajo con Git**](docs/GUIA-GIT.md): ramas, commits atómicos, revisión e integración con Pull Requests.
+
+Resumen del flujo:
+
+* `main`: rama estable, siempre debe compilar. Nadie programa directamente en ella.
+* Cada colaborador trabaja en su propia rama (`fase-2`, `VicenteGarin`).
+* Los cambios se integran a `main` mediante Pull Request con *"Create a merge commit"*, después de revisarlos y probarlos.
+* Después de cada integración, cada persona trae `main` a su rama con `git pull origin main`.
 
 ---
 
-## 📊 Requerimientos del Sistema (Trazabilidad)
+## Requerimientos del Sistema (Trazabilidad)
 
 | Código | Tipo | Nombre | Estado |
 |---|---|---|---|
@@ -349,14 +372,14 @@ firebase deploy
 | **RF05** | Funcional | Cierre y Registro de Fin con Cálculo de Duración | ✅ Implementado |
 | **RF06** | Funcional | Dashboard Web de Estado en Vivo (Cards por estado) | ✅ Implementado |
 | **RF07** | Funcional | Visualización de Uso en Tiempo Real (Datos + Tiempo HH:MM:SS) | ✅ Implementado |
-| **RF08** | Funcional | Histórico y Exportación Consolidada a Excel/CSV | ❌ Pendiente |
+| **RF08** | Funcional | Histórico y Exportación Consolidada a Excel/CSV | ⏳ En Curso (falta CSV, filtros por fecha y métricas) |
 | **RF09** | Funcional | Finalización Forzada (Kill-Switch para Encargado) | ✅ Implementado |
 | **RNF01**| No Funcional | Usabilidad Móvil *Mobile-First* (< 2 segundos de carga) | ⏳ En Curso |
 | **RNF02**| No Funcional | Mínimo Esfuerzo de Ingreso (< 10 segundos flujo total) | ⏳ En Curso |
 | **RNF03**| No Funcional | Arquitectura Web Liviana y Serverless | ✅ Implementado |
 | **RNF04**| No Funcional | Actualización Dinámica sin recarga (Firestore Snapshots) | ✅ Implementado |
 | **RNF05**| No Funcional | Validación de Tokens de Seguridad en QR | ⏳ En Curso (falta reforzar con reglas) |
-| **RNF06**| No Funcional | Integridad de Datos y Privacidad Institucional | ❌ Pendiente |
+| **RNF06**| No Funcional | Integridad de Datos y Privacidad Institucional | ⏳ En Curso (transacciones y hora del servidor listas; faltan reglas y aviso de privacidad) |
 
 ---
 
