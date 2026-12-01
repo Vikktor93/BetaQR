@@ -1,0 +1,155 @@
+rules_version = '2';
+
+// Reglas de seguridad de BetaQR
+// - Estudiante: no inicia sesión. Solo puede ocupar una impresora disponible, liberarla con STOP
+//   y crear/cerrar su propia sesión, siguiendo exactamente el flujo de src/services/printerService.js.
+// - Administrador: usuario autenticado cuyo UID existe en la colección 'admins'.
+// Los textos de estado deben coincidir con src/config/status.js.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Funciones auxiliares ----------
+
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function printerPath(printerId) {
+      return /databases/$(database)/documents/printers/$(printerId);
+    }
+
+    function sessionPath(sessionId) {
+      return /databases/$(database)/documents/print_sessions/$(sessionId);
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function isText(value, maxSize) {
+      return value is string && value.size() > 0 && value.size() <= maxSize;
+    }
+
+    // ---------- Administradores ----------
+    // Se crean a mano en la consola: ID del documento = UID del usuario en Authentication.
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // ---------- Impresoras ----------
+    match /printers/{printerId} {
+
+      function isValidPrinter(data) {
+        return isText(data.name, 100)
+          && data.status in ['Disponible', 'Ocupado', 'No disponible'];
+      }
+
+      // Estudiante ocupa una impresora disponible (startPrintSession)
+      function isStudentStart() {
+        let after = request.resource.data;
+        let session = after.currentSession;
+        let sessionAfter = getAfter(sessionPath(session.sessionId)).data;
+        return changedKeys().hasOnly(['status', 'currentSession', 'updatedAt'])
+          && resource.data.status == 'Disponible'
+          && resource.data.get('currentSession', null) == null
+          && after.status == 'Ocupado'
+          && after.updatedAt == request.time
+          && session.keys().hasOnly(['sessionId', 'studentName', 'career', 'startTime'])
+          && session.keys().hasAll(['sessionId', 'studentName', 'career', 'startTime'])
+          && session.startTime == request.time
+          // La sesión se crea en la misma transacción y debe corresponder a esta impresora
+          && sessionAfter.printerId == printerId
+          && sessionAfter.studentName == session.studentName
+          && sessionAfter.career == session.career;
+      }
+
+      // Estudiante libera la impresora con STOP (stopPrintSession)
+      function isStudentStop() {
+        let after = request.resource.data;
+        return changedKeys().hasOnly(['status', 'currentSession', 'updatedAt'])
+          && resource.data.get('currentSession', null) != null
+          && after.status == 'Disponible'
+          && !('currentSession' in after)
+          && after.updatedAt == request.time
+          // La sesión activa se cierra en la misma transacción
+          && getAfter(sessionPath(resource.data.currentSession.sessionId)).data.status == 'FINALIZADO';
+      }
+
+      // 'get' (una impresora por ID) es público: lo usa la vista del estudiante.
+      // 'list' (todas las impresoras) solo para administradores.
+      allow get: if true;
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() && isValidPrinter(request.resource.data);
+      allow update: if (isAdmin() && isValidPrinter(request.resource.data))
+                    || isStudentStart()
+                    || isStudentStop();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Sesiones de impresión (historial) ----------
+    match /print_sessions/{sessionId} {
+
+      // Nueva sesión, creada en la misma transacción que ocupa la impresora
+      function isValidSessionStart() {
+        let data = request.resource.data;
+        let fields = ['printerId', 'printerName', 'studentName', 'career', 'startTime', 'endTime',
+                      'durationSeconds', 'durationFormatted', 'status', 'stoppedBy', 'createdAt'];
+        return data.keys().hasOnly(fields)
+          && data.keys().hasAll(fields)
+          && data.printerId is string
+          && data.printerName is string
+          && isText(data.studentName, 100)
+          && isText(data.career, 150)
+          && data.startTime == request.time
+          && data.createdAt == request.time
+          && data.endTime == null
+          && data.durationSeconds == 0
+          && data.durationFormatted == '00:00:00'
+          && data.status == 'EN_CURSO'
+          && data.stoppedBy == null
+          && getAfter(printerPath(data.printerId)).data.currentSession.sessionId == sessionId;
+      }
+
+      // El estudiante cierra su sesión con STOP, en la misma transacción que libera la impresora
+      function isStudentClose() {
+        let data = request.resource.data;
+        return resource.data.status == 'EN_CURSO'
+          && changedKeys().hasOnly(['endTime', 'status', 'stoppedBy', 'updatedAt'])
+          && data.endTime == request.time
+          && data.updatedAt == request.time
+          && data.status == 'FINALIZADO'
+          && data.stoppedBy == 'ESTUDIANTE'
+          && getAfter(printerPath(resource.data.printerId)).data.get('currentSession', null) == null;
+      }
+
+      // Duración calculada después de cerrar la sesión. Solo se puede escribir mientras vale 0
+      // y debe coincidir con endTime - startTime (no se puede falsear).
+      function isValidDuration() {
+        let data = request.resource.data;
+        let elapsed = (resource.data.endTime - resource.data.startTime).seconds();
+        return resource.data.status in ['FINALIZADO', 'LIBERACION_FORZADA']
+          && resource.data.durationSeconds == 0
+          && changedKeys().hasOnly(['durationSeconds', 'durationFormatted'])
+          && data.durationSeconds is int
+          && data.durationSeconds >= elapsed
+          && data.durationSeconds <= elapsed + 1
+          && data.durationFormatted is string
+          && data.durationFormatted.matches('^[0-9]{2,}:[0-5][0-9]:[0-5][0-9]$');
+      }
+
+      // 'get' por ID es público: el estudiante lee su propia sesión para calcular la duración.
+      // Los IDs son aleatorios, así que no se pueden adivinar.
+      // 'list' (el historial completo) solo para administradores.
+      allow get: if true;
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() || isValidSessionStart();
+      allow update: if isAdmin() || isStudentClose() || isValidDuration();
+      allow delete: if isAdmin();
+    }
+  }
+}

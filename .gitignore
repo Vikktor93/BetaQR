@@ -28,3 +28,6 @@ dist-ssr
 .env.old
 .env.local
 .env.*.local
+
+# Firebase
+.firebase/
