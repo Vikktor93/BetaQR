@@ -41,7 +41,7 @@ export default function PrinterQrModal({ isOpen, onClose, printer, onPrinterUpda
         onPrinterUpdated({ ...printer, securityToken: newToken });
       }
       setShowRegenerateConfirm(false);
-    } catch (err) {
+    } catch {
       alert('Error al regenerar token. Intenta nuevamente.');
     } finally {
       setRegenerating(false);
