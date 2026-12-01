@@ -230,11 +230,7 @@ export const deletePrinter = async (printerId) => {
 
 export const regeneratePrinterToken = async (printerId) => {
   try {
-    const characters = 'abcdefghijklmnopqrstuvwxyz0123456789';
-    let newToken = '';
-    for (let i = 0; i < 10; i++) {
-      newToken += characters.charAt(Math.floor(Math.random() * characters.length));
-    }
+    const newToken = generateSecurityToken();
 
     const printerRef = doc(db, 'printers', printerId);
     await updateDoc(printerRef, {
