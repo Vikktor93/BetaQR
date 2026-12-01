@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import { SESSION_STATUS, STOPPED_BY } from '../config/status';
 
 // Errores que lanzan las funciones de exportación. La pantalla decide cómo mostrarlos.
@@ -38,13 +37,17 @@ const getStoppedByLabel = (stoppedBy) => {
 
 /**
  * Genera y descarga un archivo .xlsx con el listado de sesiones filtradas.
+ * Es asíncrona porque primero descarga la librería SheetJS.
  * @param {Array} sessions - Arreglo de sesiones procesadas desde sessionService.
  * @param {string} fileNamePrefix - Prefijo para el nombre del archivo descargado.
  */
-export const exportSessionsToExcel = (sessions, fileNamePrefix = 'BetaQR_Historico_Sesiones') => {
+export const exportSessionsToExcel = async (sessions, fileNamePrefix = 'BetaQR_Historico_Sesiones') => {
   if (!sessions || sessions.length === 0) {
     throw new Error(EXPORT_ERRORS.NO_DATA);
   }
+
+  // SheetJS es pesado: se descarga solo cuando alguien exporta, no al abrir la app.
+  const XLSX = await import('xlsx');
 
   // 1. Mapeo a columnas tabulares legibles
   const dataToExport = sessions.map((session, index) => ({
