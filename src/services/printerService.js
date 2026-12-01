@@ -7,7 +7,6 @@ import {
   getDocs,
   collection,
   serverTimestamp,
-  Timestamp,
   onSnapshot,
   runTransaction,
   deleteField
@@ -42,7 +41,9 @@ export const subscribeToPrinter = (printerId, callback) => {
     printerRef,
     (snapshot) => {
       if (snapshot.exists()) {
-        callback({ ...snapshot.data(), id: snapshot.id, docId: snapshot.id });
+        // 'estimate': mientras el servidor confirma la hora, Firestore entrega una estimada
+        // (evita que startTime llegue como null y el cronómetro se vea mal al iniciar).
+        callback({ ...snapshot.data({ serverTimestamps: 'estimate' }), id: snapshot.id, docId: snapshot.id });
       } else {
         callback(null);
       }
@@ -61,23 +62,12 @@ const formatDuration = (totalSeconds) => {
   return `${hours}:${minutes}:${seconds}`;
 };
 
-const toMillis = (val) => {
-  if (!val) return Date.now();
-  if (typeof val.toMillis === 'function') return val.toMillis();
-  if (typeof val.toDate === 'function') return val.toDate().getTime();
-  if (typeof val.seconds === 'number') return val.seconds * 1000;
-  if (val instanceof Date) return val.getTime();
-  const parsed = new Date(val).getTime();
-  return isNaN(parsed) ? Date.now() : parsed;
-};
-
 export const startPrintSession = async (printer, studentName, career) => {
   const printerId = getPrinterId(printer);
   if (!printerId) throw printError(PRINT_ERRORS.PRINTER_NOT_FOUND);
 
   const printerRef = doc(db, 'printers', printerId);
   const sessionRef = doc(collection(db, 'print_sessions'));
-  const nowTimestamp = Timestamp.now();
 
   await runTransaction(db, async (transaction) => {
     const printerSnap = await transaction.get(printerRef);
@@ -96,12 +86,13 @@ export const startPrintSession = async (printer, studentName, career) => {
       throw printError(PRINT_ERRORS.PRINTER_BUSY);
     }
 
+    // Hora del servidor: no depende del reloj del dispositivo del estudiante.
     transaction.set(sessionRef, {
       printerId,
       printerName: current.name || 'Impresora 3D',
       studentName,
       career,
-      startTime: nowTimestamp,
+      startTime: serverTimestamp(),
       endTime: null,
       durationSeconds: 0,
       durationFormatted: '00:00:00',
@@ -116,7 +107,7 @@ export const startPrintSession = async (printer, studentName, career) => {
         sessionId: sessionRef.id,
         studentName,
         career,
-        startTime: nowTimestamp,
+        startTime: serverTimestamp(),
       },
       updatedAt: serverTimestamp(),
     });
@@ -130,35 +121,22 @@ export const stopPrintSession = async (printer, detenidoPor = STOPPED_BY.STUDENT
   if (!printerId) throw printError(PRINT_ERRORS.PRINTER_NOT_FOUND);
 
   const printerRef = doc(db, 'printers', printerId);
-  const endTimestamp = Timestamp.now();
 
-  let activeSessionId = null;
-  let startMs = null;
-
-  await runTransaction(db, async (transaction) => {
+  const sessionId = await runTransaction(db, async (transaction) => {
     const printerSnap = await transaction.get(printerRef);
 
     if (!printerSnap.exists()) {
       throw printError(PRINT_ERRORS.PRINTER_NOT_FOUND);
     }
 
-    const pData = printerSnap.data();
-    activeSessionId = pData.currentSession?.sessionId || null;
-    startMs = toMillis(pData.currentSession?.startTime);
+    const activeSessionId = printerSnap.data().currentSession?.sessionId || null;
 
     if (activeSessionId) {
-      const durationSeconds = Math.max(0, Math.round((endTimestamp.toMillis() - startMs) / 1000));
-      const durationFormatted = formatDuration(durationSeconds);
-
-      const statusEnum = detenidoPor === STOPPED_BY.ADMIN
-        ? SESSION_STATUS.FORCED_RELEASE
-        : SESSION_STATUS.FINISHED;
-
       transaction.update(doc(db, 'print_sessions', activeSessionId), {
-        endTime: endTimestamp,
-        durationSeconds,
-        durationFormatted,
-        status: statusEnum,
+        endTime: serverTimestamp(),
+        status: detenidoPor === STOPPED_BY.ADMIN
+          ? SESSION_STATUS.FORCED_RELEASE
+          : SESSION_STATUS.FINISHED,
         stoppedBy: detenidoPor,
         updatedAt: serverTimestamp(),
       });
@@ -169,9 +147,28 @@ export const stopPrintSession = async (printer, detenidoPor = STOPPED_BY.STUDENT
       currentSession: deleteField(),
       updatedAt: serverTimestamp(),
     });
+
+    return activeSessionId;
   });
 
-  return { activeSessionId };
+  if (!sessionId) {
+    return { durationSeconds: 0, durationFormatted: formatDuration(0) };
+  }
+
+  // La duración se calcula con startTime y endTime ya confirmados por el servidor.
+  const sessionRef = doc(db, 'print_sessions', sessionId);
+  const sessionSnap = await getDoc(sessionRef);
+  const { startTime, endTime } = sessionSnap.data() || {};
+
+  let durationSeconds = 0;
+  if (startTime?.toMillis && endTime?.toMillis) {
+    durationSeconds = Math.max(0, Math.round((endTime.toMillis() - startTime.toMillis()) / 1000));
+  }
+  const durationFormatted = formatDuration(durationSeconds);
+
+  await updateDoc(sessionRef, { durationSeconds, durationFormatted });
+
+  return { durationSeconds, durationFormatted };
 };
 
 export const generateSecurityToken = () => {
