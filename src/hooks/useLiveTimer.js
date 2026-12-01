@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 
 export function useLiveTimer(startTime) {
   const [elapsed, setElapsed] = useState("00:00:00");

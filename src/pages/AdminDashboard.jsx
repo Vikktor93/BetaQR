@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePrinters } from '../hooks/usePrinters';
 import { useAuth } from '../context/AuthContext';

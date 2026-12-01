@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { X, Copy, Check, Link as LinkIcon } from 'lucide-react';
 import { PRINTER_STATUS, PRINTER_STATUS_LABELS, normalizePrinterStatus } from '../../config/status';
 import { buildPrinterQrUrl } from '../../services/printerService';

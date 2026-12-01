@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { CAREERS } from '../config/careers';
 import { subscribeToPrinter, startPrintSession, stopPrintSession, PRINT_ERRORS } from '../services/printerService';
