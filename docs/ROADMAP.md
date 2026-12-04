@@ -2,8 +2,8 @@
 
 Hoja de ruta del proyecto BetaQR: qué está terminado, qué sigue y en qué orden. Se actualiza cada vez que se integra trabajo a `main`.
 
-> **Versión actual:** 0.2.0-Beta  
-> **Última actualización:** noviembre 2026 (integración del PR #3)
+> **Versión actual:** 0.3.0-Beta  
+> **Última actualización:** diciembre 2026 (cierre de la fase 2)
 
 **Leyenda:** ✅ Terminado · 🔄 En curso · ⬜ Pendiente
 
@@ -15,7 +15,7 @@ Hoja de ruta del proyecto BetaQR: qué está terminado, qué sigue y en qué ord
 |---|---|---|---|---|
 | 0 | Base del proyecto y flujo del estudiante | 0.1.0 | ✅ | — |
 | 1 | Panel de administración en tiempo real | 0.2.0 | ✅ | — |
-| 2 | Estabilización y seguridad | 0.3.0 | 🔄 | Docente (`fase-2`) |
+| 2 | Estabilización y seguridad | 0.3.0 | ✅ | Docente (`fase-2`) |
 | 3 | Historial, métricas y exportación (RF08) | 0.4.0 | 🔄 | Estudiante (`VicenteGarin`) |
 | 4 | PWA y gestión de códigos QR | 0.5.0 | 🔄 | Por asignar |
 | 5 | Despliegue y piloto en el laboratorio | 0.9.0 | ⬜ | Por asignar |
@@ -44,7 +44,7 @@ Hoja de ruta del proyecto BetaQR: qué está terminado, qué sigue y en qué ord
 
 ---
 
-## 🔄 Fase 2 - Estabilización y Seguridad (v0.3.0)
+## ✅ Fase 2 - Estabilización y Seguridad (v0.3.0)
 
 **Objetivo:** dejar una base sólida antes de agregar funciones nuevas.
 
@@ -52,10 +52,10 @@ Hoja de ruta del proyecto BetaQR: qué está terminado, qué sigue y en qué ord
 - [x] Unificar los valores de `status` en `src/config/status.js`
 - [x] Reemplazar el cronómetro duplicado de `StudentScanView` por el hook `useLiveTimer`
 - [x] Guardar los archivos en UTF-8 sin BOM
-- [ ] Corregir los errores de ESLint (`npm run lint`): quedan 6, principalmente `setState` dentro de `useEffect`
-- [ ] Eliminar `EditPrinterModal.jsx`, reemplazado por `PrinterFormModal.jsx`
-- [ ] Eliminar archivos de plantilla que no se usan (`App.css`, `react.svg`, `vite.svg`, `hero.png`)
-- [ ] Revisar los avisos de `npm audit` sin usar `--force`
+- [x] Corregir los errores de ESLint (`npm run lint` sin errores)
+- [x] Eliminar `EditPrinterModal.jsx`, reemplazado por `PrinterFormModal.jsx`
+- [x] Eliminar archivos de plantilla que no se usan (`App.css`, `icons.svg`, `react.svg`, `vite.svg`, `hero.png`)
+- [x] Revisar los avisos de `npm audit` sin usar `--force` (`npm audit fix` corrigió 11 de 17; las 6 restantes se resuelven en las fases 3 y 5)
 
 ### Integridad de datos
 - [x] Usar `runTransaction` al iniciar una sesión, para que dos estudiantes no puedan tomar la misma impresora al mismo tiempo
@@ -90,6 +90,7 @@ Hoja de ruta del proyecto BetaQR: qué está terminado, qué sigue y en qué ord
 - [x] Exportación a CSV
 - [x] Cargar SheetJS solo al exportar (`import()` dinámico) para reducir el peso de la app
 - [x] Reemplazar el `alert()` de la exportación por un aviso dentro de la interfaz
+- [x] Instalar SheetJS desde su CDN oficial (versión 0.20.3 o superior): la versión de npm (0.18.5) tiene vulnerabilidades sin corrección
 - [x] Tarjetas de métricas: horas totales, sesiones por día y uso por carrera e impresora
 - [x] Paginación del historial para no descargar todas las sesiones de una vez
 
@@ -114,6 +115,7 @@ Hoja de ruta del proyecto BetaQR: qué está terminado, qué sigue y en qué ord
 - [ ] Generar los QR definitivos con el dominio de producción y pegarlos en las impresoras del laboratorio
 - [ ] Piloto de dos semanas con estudiantes reales y registro de incidencias
 - [ ] Ajustes según la retroalimentación del piloto
+- [ ] Actualizar `firebase` a la versión 13 y `@firebase/rules-unit-testing` a la 6 (corrige la vulnerabilidad de `@grpc/grpc-js`), y volver a correr `npm run test:rules`
 
 ---
 
